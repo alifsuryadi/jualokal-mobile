@@ -27,7 +27,12 @@ export default function TabsLayout() {
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
 
-  const activeTint = isAndroid ? colors.ink : scheme === 'dark' ? colors.lime : colors.shell;
+  const dark = scheme === 'dark';
+  // Tab aktif = ubin logo kecil: pil forest dengan ikon krem (warna J di logo). Lime tetap
+  // khusus untuk yang "live/dekat" (band jarak, hitungan). Di mode gelap pil lime, ikon forest.
+  const activeTint = dark ? colors.lime : colors.shell;
+  const pill = dark ? colors.lime : colors.shell;
+  const pillIcon = dark ? colors.onLime : colors.photo;
 
   return (
     <Tabs
@@ -74,9 +79,8 @@ export default function TabsLayout() {
             tabBarAccessibilityLabel: tab.title,
             tabBarIcon: ({ focused, color }) =>
               isAndroid ? (
-                <View style={[styles.indicator, focused && { backgroundColor: colors.lime }]}>
-                  {/* Ikon aktif di atas pill lime selalu on-lime (#173c2b), di terang maupun gelap. */}
-                  <TabIcon name={tab.icon} color={focused ? colors.onLime : color} />
+                <View style={[styles.indicator, focused && { backgroundColor: pill }]}>
+                  <TabIcon name={tab.icon} color={focused ? pillIcon : color} />
                 </View>
               ) : (
                 <TabIcon name={tab.icon} color={color} />

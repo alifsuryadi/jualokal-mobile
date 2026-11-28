@@ -378,8 +378,8 @@ components:
     textColor: "{colors.muted}"
     height: "88px"
   tab-indicator-android:
-    backgroundColor: "{colors.lime}"
-    textColor: "{colors.on-lime}"
+    backgroundColor: "{colors.shell}"
+    textColor: "{colors.photo}"
     rounded: "16px"
     width: "64px"
     height: "32px"
@@ -413,7 +413,7 @@ A green Pond palette: cool mint ground, deep forest authority, one electric lime
 
 ### Primary
 - **Forest Shell** (`shell` / `shell-dark`): the colour of commitment. Primary buttons, selected chips, the checkout hold banner, the slot meter, seller initials markers on the map, "my" chat bubbles, completed step dots and the current-tier badge. When a surface holds money or a deadline, it is forest.
-- **Pond Lime** (`lime`, with `on-lime` text): what is live or near. The distance band chip, the lime digits of countdowns and slot counts on forest, listing-count badges on seller markers, filled slot cells, the Android selected-tab indicator, the add-item FAB, and the primary button and selected chip in dark mode. Lime does not change between light and dark.
+- **Pond Lime** (`lime`, with `on-lime` text): what is live or near. The distance band chip, the lime digits of countdowns and slot counts on forest, listing-count badges on seller markers, filled slot cells, the Android selected-tab indicator in dark mode, the add-item FAB, and the primary button and selected chip in dark mode. Lime does not change between light and dark.
 - **On-Lime Forest** (`on-lime`): the fixed text colour on every lime fill. It stays `#173c2b` in dark mode even though `shell` moves, so never alias it to `shell`.
 
 ### Secondary
@@ -487,7 +487,7 @@ Beranda reads top to bottom: Display title, a 236px real street map inset by the
 
 Spacing runs on a 4px base: 4 (icon to label), 8 (chip gaps, button stacks), 12 (row internals, rail gap), 16 (gutter, card padding), 24 (section breaks). Intermediate 10, 14 and 18px appear inside components only. Touch targets are at least 44px (chips, round map buttons, list rows 56px, primary buttons 54px). All type sizes are in dp for React Native and must honour OS font scaling.
 
-Platform variants share the tokens but follow each OS: iOS uses a 84px surface tab bar with tinted active labels and a centred 17px nav title; Android uses an 88px `surface` navigation bar with a hairline top border and a 64x32 lime pill indicator, 40px chips at 10px radius, a 16px map radius and 500-weight buttons.
+Platform variants share the tokens but follow each OS: iOS uses a 84px surface tab bar with tinted active labels and a centred 17px nav title; Android uses an 88px `surface` navigation bar with a hairline top border and a 64x32 forest pill indicator (lime in dark mode), 40px chips at 10px radius, a 16px map radius and 500-weight buttons.
 
 ## Elevation & Depth
 
@@ -571,7 +571,7 @@ The 5-minute checkout hold: a forest panel, 20px radius, with the mono 32px lime
 
 ### Navigation
 - **iOS:** surface tab bar, 84px, hairline top border, 24px stroked icons over 11px labels; active is forest 600 (lime in dark). Back is a forest chevron plus label.
-- **Android:** `surface` navigation bar, 88px, hairline top border, 12px labels; active item gets a 64x32 lime pill behind a forest icon. (Was `bed-alt`; the warm cream fought the cool mint canvas and the lime pill, so cream stays reserved for photo beds.)
+- **Android:** `surface` navigation bar, 88px, hairline top border, 12px labels; the active item is a small logo tile: a 64x32 forest pill behind a cream (`photo`) icon, with a forest label. In dark mode the pill is lime with an on-lime icon. (Was a `bed-alt` bar with a lime pill; the warm cream fought the cool mint canvas, and a large lime fill on light ground broke The Lime Is Live Rule.)
 - **Badges:** a small count pip on the Chat tab.
 
 ## Do's and Don'ts
