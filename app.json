@@ -38,6 +38,15 @@
             "backgroundColor": "#0e1912"
           }
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Jualokal memakai lokasimu saat app dibuka untuk menampilkan lapak dalam radius 10 km. Lokasi tidak disimpan sebagai riwayat.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
       ]
     ],
     "experiments": {
