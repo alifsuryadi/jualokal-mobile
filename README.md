@@ -33,6 +33,29 @@ laptop yang sama dengan dev server Expo. Kalau perlu alamat lain, buat `.env.loc
 UI emulator: http://127.0.0.1:4000. Data emulator disimpan di `.emulator-data/` saat emulator
 dihentikan dengan Ctrl+C, jadi akun uji tetap ada di sesi berikutnya.
 
+## Dev build Android (disarankan)
+
+Platform utama adalah Android (lihat MOBILE_PLAN §7). Fitur dengan kode native (peta MapLibre,
+Google Sign-In) tidak jalan di Expo Go, jadi pengembangan memakai dev build (`expo-dev-client`).
+Nama paket: `com.jualokal.app`.
+
+Build lokal ke emulator atau HP yang tersambung USB (butuh Android Studio/SDK dan JDK 17+):
+
+```bash
+npx expo run:android
+```
+
+Perintah ini membuat folder `android/` (diabaikan git, dibuat ulang dari `app.json`), memasang
+app "Jualokal" versi debug, lalu menjalankan Metro. Setelah terpasang, cukup `npx expo start`
+dan buka app Jualokal di HP; tidak perlu build ulang kecuali ada paket native baru.
+
+APK untuk dibagikan ke tim (build di cloud EAS, butuh akun Expo):
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build --profile development --platform android
+```
+
 ## Struktur
 
 - `src/app/`: rute expo-router (onboarding, masuk/daftar, verifikasi, izin lokasi, tab).
