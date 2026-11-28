@@ -40,7 +40,9 @@
     "typecheck": "tsc --noEmit",
     "emulators": "./scripts/emulators.sh",
     "test:rules": "firebase emulators:exec --only firestore --project demo-jualokal-rules \"node --test scripts/rules.test.mjs\"",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test:domain": "node --test scripts/discovery.test.mjs",
+    "seed": "node scripts/seed.mjs"
   },
   "private": true
 }
