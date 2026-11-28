@@ -374,7 +374,7 @@ components:
     typography: "{typography.tab-label}"
     height: "84px"
   tab-bar-android:
-    backgroundColor: "{colors.bed-alt}"
+    backgroundColor: "{colors.surface}"
     textColor: "{colors.muted}"
     height: "88px"
   tab-indicator-android:
@@ -429,7 +429,7 @@ A green Pond palette: cool mint ground, deep forest authority, one electric lime
 - **Mint Canvas** (`canvas` / `canvas-dark`): the screen ground, and the fill of the ticket's punched notches.
 - **Leaf Surface** (`surface` / `surface-dark`): cards, the iOS tab bar, the action bar, chips at rest, the price tag face, map controls.
 - **Cream Photo Bed** (`photo`, `photo-alt` and dark pairs): the bed behind every item photo, alternating between the two on a rail. In dark mode it stays cream, only slightly dimmed (`photo-dark`, `photo-alt-dark`), because real listing photos are never recoloured.
-- **UI Bed** (`bed`, `bed-alt` and dark pairs): the warm neutral for UI, not photos. Avatars, waiting buttons, done pills, system chat lines, payment-method marks, locked tier badges; `bed-alt` is the Android navigation bar fill. Unlike `photo`, it goes dark in dark mode.
+- **UI Bed** (`bed`, `bed-alt` and dark pairs): the warm neutral for UI, not photos. Avatars, waiting buttons, done pills, system chat lines, payment-method marks, locked tier badges. (It is no longer the Android navigation bar fill; that is `surface`.) Unlike `photo`, it goes dark in dark mode.
 - **Forest Ink** (`ink`) and **Moss Muted** (`muted`): body text and secondary text. Muted carries every caption, trust count and helper line.
 - **Hairline** (`line`) and **Strong Hairline** (`line-strong`): dividers, card borders, dashed area rings, empty slot cells, ticket perforations. In dark mode both turn faint lime.
 
@@ -487,7 +487,7 @@ Beranda reads top to bottom: Display title, a 236px real street map inset by the
 
 Spacing runs on a 4px base: 4 (icon to label), 8 (chip gaps, button stacks), 12 (row internals, rail gap), 16 (gutter, card padding), 24 (section breaks). Intermediate 10, 14 and 18px appear inside components only. Touch targets are at least 44px (chips, round map buttons, list rows 56px, primary buttons 54px). All type sizes are in dp for React Native and must honour OS font scaling.
 
-Platform variants share the tokens but follow each OS: iOS uses a 84px surface tab bar with tinted active labels and a centred 17px nav title; Android uses an 88px `bed-alt` navigation bar with a 64x32 lime pill indicator, 40px chips at 10px radius, a 16px map radius and 500-weight buttons.
+Platform variants share the tokens but follow each OS: iOS uses a 84px surface tab bar with tinted active labels and a centred 17px nav title; Android uses an 88px `surface` navigation bar with a hairline top border and a 64x32 lime pill indicator, 40px chips at 10px radius, a 16px map radius and 500-weight buttons.
 
 ## Elevation & Depth
 
@@ -571,7 +571,7 @@ The 5-minute checkout hold: a forest panel, 20px radius, with the mono 32px lime
 
 ### Navigation
 - **iOS:** surface tab bar, 84px, hairline top border, 24px stroked icons over 11px labels; active is forest 600 (lime in dark). Back is a forest chevron plus label.
-- **Android:** `bed-alt` navigation bar, 88px, no border, 12px labels; active item gets a 64x32 lime pill behind a forest icon.
+- **Android:** `surface` navigation bar, 88px, hairline top border, 12px labels; active item gets a 64x32 lime pill behind a forest icon. (Was `bed-alt`; the warm cream fought the cool mint canvas and the lime pill, so cream stays reserved for photo beds.)
 - **Badges:** a small count pip on the Chat tab.
 
 ## Do's and Don'ts
