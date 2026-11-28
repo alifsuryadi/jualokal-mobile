@@ -12,6 +12,8 @@
       "supportsTablet": false
     },
     "android": {
+      "package": "com.jualokal.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#f4fbef",
         "foregroundImage": "./assets/android-icon-foreground.png",
