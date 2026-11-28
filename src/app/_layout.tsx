@@ -88,6 +88,8 @@ function RootNavigator() {
         <Stack.Protected guard={verified && locationAsked}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="barang/[id]" />
+          <Stack.Screen name="jual/aktivasi" />
+          <Stack.Screen name="jual/tambah" />
         </Stack.Protected>
       </Stack>
     </>

@@ -26,7 +26,7 @@ export type NearbyState =
 
 const POSITION_TIMEOUT_MS = 12_000;
 
-async function readPosition(): Promise<LatLng | null> {
+export async function readPosition(): Promise<LatLng | null> {
   try {
     const current = await Promise.race([
       // High di fused provider memakai GPS sekaligus Wi-Fi/seluler. Balanced tidak memakai GPS,

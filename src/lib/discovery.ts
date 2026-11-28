@@ -25,6 +25,10 @@ export type NearbyListing = DiscoveryListing & {
   conditionId: string;
   priceIdr: number;
   photoKeys: string[];
+  /** Thumbnail base64 untuk listing dengan foto asli; `null` untuk data seed (sketsa). */
+  thumb: string | null;
+  /** Jumlah foto asli di `listing_photos`; 0 untuk data seed. */
+  photoCount: number;
 };
 
 export type Lapak = {
@@ -54,6 +58,8 @@ type ListingDoc = {
   condition: string;
   price_idr: number;
   photo_keys?: string[];
+  photo_count?: number;
+  thumb?: string;
   status: string;
   published_at: Timestamp;
   area_lat: number;
@@ -84,6 +90,8 @@ function toNearbyListing(id: string, data: ListingDoc): NearbyListing {
     conditionId: data.condition,
     priceIdr: data.price_idr,
     photoKeys: data.photo_keys ?? [],
+    thumb: data.thumb ?? null,
+    photoCount: data.photo_count ?? 0,
   };
 }
 
