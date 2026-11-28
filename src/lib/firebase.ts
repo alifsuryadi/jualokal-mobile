@@ -2,12 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, getReactNativePersistence, initializeAuth, type Auth } from 'firebase/auth';
-import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 
 /**
  * Klien Firebase untuk app native.
  *
- * Fase 3 hanya memakai Firebase Emulator Suite dengan project `demo-jualokal`
+ * Selama develop hanya memakai Firebase Emulator Suite (Auth + Firestore) dengan project `demo-jualokal`
  * (sama dengan web, ADR 0021): tanpa akun Firebase, tanpa secret. Konfigurasi
  * project hosted menyusul saat projectnya ada.
  *
@@ -17,7 +17,6 @@ import { connectFunctionsEmulator, getFunctions } from 'firebase/functions';
  */
 
 const PROJECT_ID = 'demo-jualokal';
-const REGION = 'us-central1';
 
 function emulatorHost(): string {
   const override = process.env.EXPO_PUBLIC_FIREBASE_EMULATOR_HOST;
@@ -42,9 +41,9 @@ export const EMULATOR_HOST = emulatorHost();
 export const auth: Auth = isFresh
   ? initializeAuth(app, { persistence: getReactNativePersistence(AsyncStorage) })
   : getAuth(app);
-export const functions = getFunctions(app, REGION);
+export const db = getFirestore(app);
 
 if (isFresh) {
   connectAuthEmulator(auth, `http://${EMULATOR_HOST}:9099`, { disableWarnings: true });
-  connectFunctionsEmulator(functions, EMULATOR_HOST, 5001);
+  connectFirestoreEmulator(db, EMULATOR_HOST, 8080);
 }

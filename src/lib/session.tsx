@@ -66,7 +66,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setMember(await ensureMemberProfile());
       setRestoreError(false);
     } catch (error) {
-      if (errorCode(error) === 'functions/unauthenticated') {
+      if (errorCode(error) === 'member/session-revoked') {
         // Sesi dicabut (mis. keluar dari semua perangkat di web): kembali ke layar masuk.
         await firebaseSignOut(auth);
         setMember(null);
@@ -109,7 +109,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const retryRestore = useCallback(async () => {
     // Jangan panggil backend sebelum Auth selesai memuat sesi: tanpa token, server akan
-    // menjawab "unauthenticated" dan user tersimpan akan ikut terhapus.
+    // menolak dan user tersimpan akan ikut terhapus.
     if (!authInitDone.current) {
       await Promise.race([auth.authStateReady(), new Promise((r) => setTimeout(r, BOOT_TIMEOUT_MS))]);
       return; // Listener di atas yang melanjutkan begitu Auth siap.
@@ -174,7 +174,7 @@ export function useSession(): Session {
   return session;
 }
 
-/** Pesan galat yang tenang dan jelas untuk kode Firebase Auth/Functions. */
+/** Pesan galat yang tenang dan jelas untuk kode Firebase Auth dan `MemberError`. */
 export function friendlyAuthError(error: unknown): string {
   switch (errorCode(error)) {
     case 'auth/invalid-credential':
@@ -187,12 +187,14 @@ export function friendlyAuthError(error: unknown): string {
       return 'Email ini sudah terdaftar. Coba masuk.';
     case 'auth/weak-password':
       return 'Kata sandi minimal 6 karakter.';
+    case 'member/session-revoked':
+      return 'Sesi berakhir. Silakan masuk lagi.';
+    case 'member/already-verified':
+      return 'Akun ini sudah terverifikasi.';
     case 'auth/too-many-requests':
       return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
     case 'auth/network-request-failed':
-    case 'functions/unavailable':
-    case 'functions/internal':
-    case 'functions/deadline-exceeded':
+    case 'member/unavailable':
       return 'Belum bisa terhubung ke server. Pastikan HP satu Wi-Fi dengan laptop yang menjalankan emulator.';
     default:
       return 'Ada yang tidak beres. Coba lagi sebentar lagi.';
