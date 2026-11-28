@@ -1,4 +1,13 @@
-import { collection, documentId, getDocsFromServer, query, where, type Timestamp } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  documentId,
+  getDocFromServer,
+  getDocsFromServer,
+  query,
+  where,
+  type Timestamp,
+} from 'firebase/firestore';
 
 import { db } from './firebase';
 import { latitudeRange, type DiscoveryListing, type LatLng } from '@/domain/discovery';
@@ -30,6 +39,14 @@ export type NearbyData = {
   lapakById: Map<string, Lapak>;
 };
 
+export type ListingDetail = NearbyListing & {
+  defects: string | null;
+  included: string | null;
+  size: string | null;
+};
+
+export type DetailResult = { kind: 'found'; listing: ListingDetail; lapak: Lapak } | { kind: 'unavailable' };
+
 type ListingDoc = {
   seller_id: string;
   title: string;
@@ -41,6 +58,9 @@ type ListingDoc = {
   published_at: Timestamp;
   area_lat: number;
   area_lng: number;
+  defects?: string | null;
+  included?: string | null;
+  size?: string | null;
 };
 
 type LapakDoc = {
@@ -51,6 +71,30 @@ type LapakDoc = {
 };
 
 const TIMEOUT_MS = 10_000;
+
+function toNearbyListing(id: string, data: ListingDoc): NearbyListing {
+  return {
+    id,
+    sellerId: data.seller_id,
+    category: data.category,
+    status: data.status,
+    area: { lat: data.area_lat, lng: data.area_lng },
+    publishedAtMs: data.published_at?.toMillis() ?? 0,
+    title: data.title,
+    conditionId: data.condition,
+    priceIdr: data.price_idr,
+    photoKeys: data.photo_keys ?? [],
+  };
+}
+
+function toLapak(id: string, data: LapakDoc): Lapak {
+  return {
+    id,
+    publicName: data.public_name,
+    successfulHandoverCount: data.successful_handover_count ?? 0,
+    transactionPartnerCount: data.transaction_partner_count ?? 0,
+  };
+}
 /** Batas operator `in` Firestore. */
 const IN_CHUNK = 30;
 
@@ -74,21 +118,7 @@ async function loadNearby(position: LatLng): Promise<NearbyData> {
     ),
   );
 
-  const listings = snapshot.docs.map((docSnap): NearbyListing => {
-    const data = docSnap.data() as ListingDoc;
-    return {
-      id: docSnap.id,
-      sellerId: data.seller_id,
-      category: data.category,
-      status: data.status,
-      area: { lat: data.area_lat, lng: data.area_lng },
-      publishedAtMs: data.published_at?.toMillis() ?? 0,
-      title: data.title,
-      conditionId: data.condition,
-      priceIdr: data.price_idr,
-      photoKeys: data.photo_keys ?? [],
-    };
-  });
+  const listings = snapshot.docs.map((docSnap) => toNearbyListing(docSnap.id, docSnap.data() as ListingDoc));
 
   const sellerIds = [...new Set(listings.map((listing) => listing.sellerId))];
   const lapakById = new Map<string, Lapak>();
@@ -96,13 +126,7 @@ async function loadNearby(position: LatLng): Promise<NearbyData> {
     const chunk = sellerIds.slice(i, i + IN_CHUNK);
     const lapakSnap = await getDocsFromServer(query(collection(db, 'lapak'), where(documentId(), 'in', chunk)));
     for (const docSnap of lapakSnap.docs) {
-      const data = docSnap.data() as LapakDoc;
-      lapakById.set(docSnap.id, {
-        id: docSnap.id,
-        publicName: data.public_name,
-        successfulHandoverCount: data.successful_handover_count ?? 0,
-        transactionPartnerCount: data.transaction_partner_count ?? 0,
-      });
+      lapakById.set(docSnap.id, toLapak(docSnap.id, docSnap.data() as LapakDoc));
     }
   }
 
@@ -112,4 +136,39 @@ async function loadNearby(position: LatLng): Promise<NearbyData> {
 
 export function fetchNearby(position: LatLng): Promise<NearbyData> {
   return withTimeout(loadNearby(position));
+}
+
+/**
+ * Detail satu listing untuk layar barang. Dibaca ulang dari server supaya status terbaru
+ * (mis. sudah terjual) terlihat. Listing yang tidak aktif milik orang lain ditolak rules,
+ * jadi `permission-denied` diperlakukan sama dengan tidak ada: "tidak tersedia".
+ */
+export function fetchListingDetail(listingId: string): Promise<DetailResult> {
+  return withTimeout(
+    (async (): Promise<DetailResult> => {
+      try {
+        const snap = await getDocFromServer(doc(db, 'listings', listingId));
+        if (!snap.exists()) return { kind: 'unavailable' };
+        const data = snap.data() as ListingDoc;
+        if (data.status !== 'active') return { kind: 'unavailable' };
+        const lapakSnap = await getDocFromServer(doc(db, 'lapak', data.seller_id));
+        if (!lapakSnap.exists()) return { kind: 'unavailable' };
+        return {
+          kind: 'found',
+          listing: {
+            ...toNearbyListing(snap.id, data),
+            defects: data.defects ?? null,
+            included: data.included ?? null,
+            size: data.size ?? null,
+          },
+          lapak: toLapak(lapakSnap.id, lapakSnap.data() as LapakDoc),
+        };
+      } catch (error) {
+        if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'permission-denied') {
+          return { kind: 'unavailable' };
+        }
+        throw error;
+      }
+    })(),
+  );
 }

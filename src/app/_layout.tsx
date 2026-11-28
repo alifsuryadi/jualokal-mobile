@@ -87,6 +87,7 @@ function RootNavigator() {
 
         <Stack.Protected guard={verified && locationAsked}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="barang/[id]" />
         </Stack.Protected>
       </Stack>
     </>

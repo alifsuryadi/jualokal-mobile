@@ -10,6 +10,7 @@ import {
   distanceKm,
   formatPriceShort,
   groupBySeller,
+  isDistanceBand,
   latitudeRange,
   sellerInitials,
   snapToAreaCell,
@@ -45,6 +46,13 @@ describe('distanceBand', () => {
     assert.equal(distanceBand(10.001), null);
     assert.equal(distanceBand(-1), null);
     assert.equal(distanceBand(Number.NaN), null);
+  });
+
+  test('isDistanceBand hanya menerima empat band', () => {
+    assert.equal(isDistanceBand('1–3 km'), true);
+    assert.equal(isDistanceBand('1-3 km'), false);
+    assert.equal(isDistanceBand('2 km'), false);
+    assert.equal(isDistanceBand(undefined), false);
   });
 
   test('distanceKm masuk akal', () => {

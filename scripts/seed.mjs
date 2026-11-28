@@ -56,6 +56,44 @@ const sellers = [
 const HOUR = 3_600_000;
 const now = Date.now();
 // Kategori `mainan` sengaja kosong untuk menguji "kategori kosong".
+const DETAILS = {
+  "seed-l01": {
+    "defects": "Benang lepas sedikit di ujung lengan kiri.",
+    "included": "Tanpa ikat pinggang.",
+    "size": "M, lingkar dada 92 cm"
+  },
+  "seed-l02": {
+    "defects": "Goresan halus di pelat atas. Tutup baterai agak longgar, masih menutup rapat.",
+    "included": "Tali kamera, tutup lensa. Tanpa baterai.",
+    "size": "11 × 6,5 × 4 cm, 280 g"
+  },
+  "seed-l03": {
+    "defects": null,
+    "included": null,
+    "size": "Lingkar kepala 56–58 cm"
+  },
+  "seed-l04": {
+    "defects": "Kulit sedikit pudar di sudut bawah.",
+    "included": "Tali selempang bisa dilepas.",
+    "size": "24 × 18 × 8 cm"
+  },
+  "seed-l06": {
+    "defects": "Sol kanan agak aus di tumit.",
+    "included": "Tanpa kotak.",
+    "size": "EU 42"
+  },
+  "seed-l07": {
+    "defects": "Kap lampu ada noda kecil.",
+    "included": "Lampu dan 3 buku novel.",
+    "size": null
+  },
+  "seed-l08": {
+    "defects": "Layar ada goresan tipis.",
+    "included": "Charger dan kartu memori 8 GB.",
+    "size": null
+  }
+};
+
 const listings = [
   { id: 'seed-l01', seller: 'seed-rani', title: 'Gaun batik midi', category: 'pakaian', condition: 'seperti_baru', price: 120_000, photo: 'dress', ageH: 2 },
   { id: 'seed-l02', seller: 'seed-rani', title: 'Kamera saku film', category: 'elektronik_kecil', condition: 'baik', price: 450_000, photo: 'camera', ageH: 5 },
@@ -111,6 +149,9 @@ await env.withSecurityRulesDisabled(async (ctx) => {
       published_at: Timestamp.fromMillis(now - item.ageH * HOUR),
       area_lat: area.lat,
       area_lng: area.lng,
+      defects: DETAILS[item.id]?.defects ?? null,
+      included: DETAILS[item.id]?.included ?? null,
+      size: DETAILS[item.id]?.size ?? null,
     });
   }
 
