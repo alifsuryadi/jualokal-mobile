@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ItemCard } from './ItemCard';
@@ -57,7 +58,12 @@ export function LapakRow({
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
         {results.map((result, index) => (
-          <ItemCard key={result.listing.id} listing={result.listing} alt={index % 2 === 1} />
+          <ItemCard
+            key={result.listing.id}
+            listing={result.listing}
+            alt={index % 2 === 1}
+            onPress={() => router.push({ pathname: '/barang/[id]', params: { id: result.listing.id, band } })}
+          />
         ))}
       </ScrollView>
     </View>

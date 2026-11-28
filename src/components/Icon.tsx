@@ -1,7 +1,7 @@
 import type { ColorValue } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-export type IconName = 'hand' | 'people' | 'pin' | 'refresh' | 'area';
+export type IconName = 'hand' | 'people' | 'pin' | 'refresh' | 'area' | 'chevronLeft' | 'lock' | 'check';
 
 /** Path ikon disalin dari simbol `#i-*` di design/prototype.html (viewBox 24, stroke 1.9). */
 const shapes: Record<IconName, React.ReactNode> = {
@@ -33,6 +33,14 @@ const shapes: Record<IconName, React.ReactNode> = {
       <Path d="M20 3.5v5h-5" />
     </>
   ),
+  chevronLeft: <Path d="M15 4l-8 8 8 8" />,
+  lock: (
+    <>
+      <Rect x={5} y={10} width={14} height={11} rx={2} />
+      <Path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    </>
+  ),
+  check: <Path d="m5 12.5 4.5 4.5L19 7.5" />,
   area: (
     <>
       <Circle cx={12} cy={12} r={8} strokeDasharray="3 3" />

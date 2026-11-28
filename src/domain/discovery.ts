@@ -60,6 +60,10 @@ export const DISCOVERY_RADIUS_KM = 10;
 export const DISTANCE_BANDS = ['< 1 km', '1–3 km', '3–5 km', '5–10 km'] as const;
 export type DistanceBand = (typeof DISTANCE_BANDS)[number];
 
+export function isDistanceBand(value: unknown): value is DistanceBand {
+  return typeof value === 'string' && (DISTANCE_BANDS as readonly string[]).includes(value);
+}
+
 /** Band untuk jarak dalam km; `null` kalau di luar radius discovery. */
 export function distanceBand(distanceKm: number): DistanceBand | null {
   if (!Number.isFinite(distanceKm) || distanceKm < 0 || distanceKm > DISCOVERY_RADIUS_KM) return null;
