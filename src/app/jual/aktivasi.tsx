@@ -1,11 +1,11 @@
 import { Camera, Map as MapLibreMap, type StyleSpecification } from '@maplibre/maplibre-react-native';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
-import { ActionBar, Button, Helper, Notice } from '@/components/ui';
+import { ActionBar, BackButton, Button, Helper, Notice } from '@/components/ui';
 import type { LatLng } from '@/domain/discovery';
 import { loadBaseStyle, MAP_ATTRIBUTION, themedStyle } from '@/lib/mapStyle';
 import { activateSeller } from '@/lib/selling';
@@ -69,15 +69,7 @@ export default function AktivasiSeller() {
   return (
     <View style={[styles.fill, { backgroundColor: colors.canvas }]}>
       <View style={[styles.header, { paddingTop: insets.top + spacing.tight }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Kembali"
-          onPress={() => router.back()}
-          hitSlop={8}
-          style={[styles.back, { backgroundColor: colors.surface }]}
-        >
-          <Icon name="chevronLeft" color={colors.ink} size={22} />
-        </Pressable>
+        <BackButton onPress={() => router.back()} />
         <Text accessibilityRole="header" style={[typography.title, { color: colors.ink }]}>
           Pilih titik awal lapak
         </Text>
@@ -143,7 +135,7 @@ export default function AktivasiSeller() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: { paddingHorizontal: spacing.gutter, gap: spacing.tight, paddingBottom: spacing.snug },
+  header: { paddingHorizontal: spacing.gutter, gap: spacing.tight, paddingBottom: spacing.snug, alignItems: 'flex-start' },
   back: {
     width: 44,
     height: 44,

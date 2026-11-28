@@ -40,8 +40,11 @@ export default function TabsLayout() {
         tabBarLabelStyle: [typography.tabLabel, { marginTop: isAndroid ? 4 : 3 }],
         tabBarStyle: isAndroid
           ? {
-              backgroundColor: colors.bedAlt,
-              borderTopWidth: 0,
+              // Surface (bukan bed-alt krem): satu keluarga dingin dengan canvas mint, jadi
+              // tidak bentrok dengan halaman di atasnya; pil lime tetap jadi satu-satunya aksen.
+              backgroundColor: colors.surface,
+              borderTopColor: colors.line,
+              borderTopWidth: StyleSheet.hairlineWidth,
               elevation: 0,
               height: ANDROID_BAR + insets.bottom,
               paddingTop: 12,

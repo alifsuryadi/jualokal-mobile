@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,10 +16,11 @@ import { formatPriceFull, PriceTag, TagString } from '@/components/beranda/ItemC
 import { BandChip } from '@/components/beranda/LapakRow';
 import { Icon } from '@/components/Icon';
 import { SKETCHES } from '@/components/ListingImage';
-import { ActionBar, Button, Helper, Notice } from '@/components/ui';
+import { ActionBar, BackButton, Button, Helper, Notice } from '@/components/ui';
 import { categoryLabel, conditionLabel, isCategoryId, isDistanceBand, sellerInitials } from '@/domain/discovery';
 import { fetchListingDetail, type DetailResult } from '@/lib/discovery';
 import { fetchListingPhoto } from '@/lib/selling';
+import { useSession } from '@/lib/session';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
 /**
@@ -41,6 +41,7 @@ export default function DetailBarang() {
   const band = isDistanceBand(bandParam) ? bandParam : null;
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { member } = useSession();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [retrying, setRetrying] = useState(false);
   // Latar status bar baru muncul setelah foto terlewati, supaya foto tetap penuh sampai atas.
@@ -67,15 +68,9 @@ export default function DetailBarang() {
   }
 
   const back = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Kembali"
-      onPress={() => router.back()}
-      hitSlop={8}
-      style={[styles.round, styles.float, { top: insets.top + spacing.tight, backgroundColor: colors.surface }]}
-    >
-      <Icon name="chevronLeft" color={colors.ink} size={22} />
-    </Pressable>
+    <View style={[styles.backWrap, { top: insets.top + spacing.tight }]}>
+      <BackButton floating onPress={() => router.back()} />
+    </View>
   );
 
   if (state.kind !== 'found') {
@@ -105,6 +100,7 @@ export default function DetailBarang() {
   }
 
   const { listing, lapak } = state;
+  const isMine = member?.id === listing.sellerId;
   const firstName = lapak.publicName.split(/\s+/)[0];
   const condition = conditionLabel(listing.conditionId);
   const facts = [
@@ -179,15 +175,30 @@ export default function DetailBarang() {
       </ScrollView>
 
       {pastPhoto ? (
-        <View pointerEvents="none" style={[styles.statusBar, { height: insets.top, backgroundColor: colors.canvas }]} />
+        // Setelah foto terlewati: bilah ringkas dengan judul, supaya tombol kembali tidak
+        // melayang di atas kartu penjual.
+        <View style={[styles.compactBar, { paddingTop: insets.top, backgroundColor: colors.canvas, borderBottomColor: colors.line }]}>
+          <Text numberOfLines={1} style={[typography.navTitle, styles.compactTitle, { color: colors.ink }]}>
+            {listing.title}
+          </Text>
+        </View>
       ) : null}
       {back}
 
       <ActionBar>
-        <Button label={`Beli ${formatPriceFull(listing.priceIdr)}`} disabled />
-        <Helper center>
-          Pembelian menyusul di versi berikutnya. Chat dengan {firstName} terbuka setelah kamu membayar.
-        </Helper>
+        {isMine ? (
+          <>
+            <Button label="Kembali ke Lapak saya" variant="secondary" onPress={() => router.back()} />
+            <Helper center>Ini barangmu. Begini tampilannya untuk tetangga.</Helper>
+          </>
+        ) : (
+          <>
+            <Button label={`Beli ${formatPriceFull(listing.priceIdr)}`} disabled />
+            <Helper center>
+              Pembelian menyusul di versi berikutnya. Chat dengan {firstName} terbuka setelah kamu membayar.
+            </Helper>
+          </>
+        )}
       </ActionBar>
     </View>
   );
@@ -305,24 +316,16 @@ function Counter({ text }: { text: string }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   centerContent: { alignItems: 'center', justifyContent: 'center' },
-  statusBar: { position: 'absolute', top: 0, left: 0, right: 0 },
-  stateBody: { paddingHorizontal: spacing.gutter, gap: spacing.snug },
-  round: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  float: {
+  backWrap: { position: 'absolute', left: spacing.gutter },
+  compactBar: {
     position: 'absolute',
-    left: spacing.gutter,
-    shadowColor: '#173c2b',
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
+    top: 0,
+    left: 0,
+    right: 0,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  compactTitle: { height: 60, lineHeight: 60, paddingLeft: spacing.gutter + 44 + spacing.snug, paddingRight: spacing.gutter },
+  stateBody: { paddingHorizontal: spacing.gutter, gap: spacing.snug },
   sketch: {
     position: 'absolute',
     top: '14%',

@@ -14,6 +14,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { radius, spacing, touch, typography, useTheme } from '@/theme';
 
@@ -26,32 +27,89 @@ import { radius, spacing, touch, typography, useTheme } from '@/theme';
 /** Dipakai TextField untuk menggulir dirinya ke area terlihat saat fokus. */
 const ScrollToContext = createContext<((y: number) => void) | null>(null);
 
-/** Layar dengan isi bergulir dan action bar yang ikut naik saat keyboard terbuka. */
-export function Screen({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
+/**
+ * Layar dengan isi bergulir dan action bar yang ikut naik saat keyboard terbuka.
+ * `onBack` menampilkan tombol kembali di kiri atas (layar yang didorong di atas tab).
+ *
+ * Android: app selalu edge-to-edge (Expo SDK 58), jadi jendela tidak lagi mengecil saat
+ * keyboard muncul dan action bar tertutup keyboard. `padding` dipakai di kedua platform.
+ */
+export function Screen({
+  children,
+  actions,
+  onBack,
+}: {
+  children: ReactNode;
+  actions?: ReactNode;
+  onBack?: () => void;
+}) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const scrollToY = useCallback((y: number) => {
-    // Tunggu keyboard selesai muncul (layout menyusut) sebelum menggulir.
-    setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, y - insets.top), animated: true }), 250);
-  }, [insets.top]);
+  const scrollToY = useCallback(
+    (y: number) => {
+      // Tunggu keyboard selesai muncul (layout menyusut) sebelum menggulir.
+      setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, y - insets.top), animated: true }), 250);
+    },
+    [insets.top],
+  );
 
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.canvas }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
+      // Android edge-to-edge: tinggi keyboard sudah termasuk bilah navigasi, jadi jangan dihitung dua kali.
+      keyboardVerticalOffset={Platform.OS === 'android' ? -insets.bottom : 0}
     >
       <ScrollToContext.Provider value={scrollToY}>
         <ScrollView
           ref={scrollRef}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.section }]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingTop: insets.top + (onBack ? spacing.tight : spacing.section) },
+          ]}
         >
+          {onBack ? <BackButton onPress={onBack} /> : null}
           {children}
         </ScrollView>
       </ScrollToContext.Provider>
+      {/* Latar status bar: isi yang di-scroll tidak bertumpuk dengan jam dan ikon sistem. */}
+      <View pointerEvents="none" style={[styles.statusBar, { height: insets.top, backgroundColor: colors.canvas }]} />
       {actions ? <ActionBar>{actions}</ActionBar> : null}
     </KeyboardAvoidingView>
+  );
+}
+
+/** Tombol kembali bulat 44px (sama dengan tombol di atas foto detail). */
+export function BackButton({ onPress, floating }: { onPress: () => void; floating?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Kembali"
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [
+        styles.back,
+        floating && styles.backFloating,
+        { backgroundColor: colors.surface, borderColor: colors.line },
+        pressed && { opacity: 0.8 },
+      ]}
+    >
+      <Svg
+        width={22}
+        height={22}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={colors.ink}
+        strokeWidth={1.9}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <Path d="M15 4l-8 8 8 8" />
+      </Svg>
+    </Pressable>
   );
 }
 
@@ -77,7 +135,10 @@ export function ActionBar({ children }: { children: ReactNode }) {
 export function ScreenTitle({ children }: { children: ReactNode }) {
   const { colors, scheme } = useTheme();
   return (
-    <Text accessibilityRole="header" style={[typography.display, { color: scheme === 'dark' ? colors.onShell : colors.shell }]}>
+    <Text
+      accessibilityRole="header"
+      style={[typography.display, { color: scheme === 'dark' ? colors.onShell : colors.shell }]}
+    >
       {children}
     </Text>
   );
@@ -109,8 +170,7 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
   const dark = scheme === 'dark';
   const inactive = disabled || loading;
 
-  const fill =
-    variant === 'primary' ? (inactive ? colors.bed : dark ? colors.lime : colors.shell) : 'transparent';
+  const fill = variant === 'primary' ? (inactive ? colors.bed : dark ? colors.lime : colors.shell) : 'transparent';
   const textColor =
     variant === 'primary'
       ? inactive
@@ -147,10 +207,10 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
   );
 }
 
-type FieldProps = TextInputProps & { label: string; hint?: string; invalid?: boolean };
+type FieldProps = TextInputProps & { label: string; hint?: string; invalid?: boolean; prefix?: string };
 
 export const TextField = forwardRef<TextInputInstance, FieldProps>(function TextField(
-  { label, hint, invalid, style, onFocus, ...input },
+  { label, hint, invalid, prefix, style, onFocus, ...input },
   ref,
 ) {
   const { colors } = useTheme();
@@ -159,30 +219,38 @@ export const TextField = forwardRef<TextInputInstance, FieldProps>(function Text
   return (
     <View style={styles.field} onLayout={(e) => (y.current = e.nativeEvent.layout.y)}>
       <Text style={[typography.labelChip, { color: colors.ink }]}>{label}</Text>
-      <TextInput
-        ref={ref}
-        accessibilityLabel={label}
-        placeholderTextColor={colors.muted}
-        // Android: tanpa ini, tombol "berikutnya" menutup keyboard sebelum field berikut fokus.
-        submitBehavior={input.returnKeyType === 'next' ? 'submit' : undefined}
-        onFocus={(e) => {
-          // Di layar kecil, keyboard + action bar menutupi field bawah; gulir label ke atas.
-          scrollToY?.(y.current - spacing.snug);
-          onFocus?.(e);
-        }}
-        style={[
-          typography.body,
-          styles.input,
-          {
-            backgroundColor: colors.surface,
-            borderColor: invalid ? colors.warnLine : colors.lineStrong,
-            borderWidth: invalid ? 1.5 : 1,
-            color: colors.ink,
-          },
-          style,
-        ]}
-        {...input}
-      />
+      <View>
+        {prefix ? (
+          <Text pointerEvents="none" style={[typography.body, styles.prefix, { color: colors.muted }]}>
+            {prefix}
+          </Text>
+        ) : null}
+        <TextInput
+          ref={ref}
+          accessibilityLabel={label}
+          placeholderTextColor={colors.muted}
+          // Android: tanpa ini, tombol "berikutnya" menutup keyboard sebelum field berikut fokus.
+          submitBehavior={input.returnKeyType === 'next' ? 'submit' : undefined}
+          onFocus={(e) => {
+            // Di layar kecil, keyboard + action bar menutupi field bawah; gulir label ke atas.
+            scrollToY?.(y.current - spacing.snug);
+            onFocus?.(e);
+          }}
+          style={[
+            typography.body,
+            styles.input,
+            {
+              backgroundColor: colors.surface,
+              borderColor: invalid ? colors.warnLine : colors.lineStrong,
+              borderWidth: invalid ? 1.5 : 1,
+              color: colors.ink,
+            },
+            prefix ? { paddingLeft: 52 } : null,
+            style,
+          ]}
+          {...input}
+        />
+      </View>
       {hint ? <Helper>{hint}</Helper> : null}
     </View>
   );
@@ -210,6 +278,24 @@ export function Notice({ children, tone = 'warn' }: { children: ReactNode; tone?
 }
 
 const styles = StyleSheet.create({
+  statusBar: { position: 'absolute', top: 0, left: 0, right: 0 },
+  prefix: { position: 'absolute', left: 20, top: 0, bottom: 0, textAlignVertical: 'center', lineHeight: 50, zIndex: 1 },
+  back: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backFloating: {
+    borderWidth: 0,
+    shadowColor: '#173c2b',
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
   content: {
     flexGrow: 1,
     paddingHorizontal: spacing.gutter,

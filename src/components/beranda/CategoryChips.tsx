@@ -36,7 +36,9 @@ export function CategoryChips({
               },
             ]}
           >
-            <Text style={[typography.labelChip, { color: selected ? (dark ? colors.onLime : colors.onShell) : colors.ink }]}>
+            <Text
+              style={[typography.labelChip, { color: selected ? (dark ? colors.onLime : colors.onShell) : colors.ink }]}
+            >
               {option.label}
             </Text>
           </Pressable>
@@ -47,7 +49,12 @@ export function CategoryChips({
 }
 
 const styles = StyleSheet.create({
-  row: { gap: spacing.tight, paddingHorizontal: spacing.gutter, paddingTop: spacing.gutter, paddingBottom: spacing.hair },
+  row: {
+    gap: spacing.tight,
+    paddingHorizontal: spacing.gutter,
+    paddingTop: spacing.gutter,
+    paddingBottom: spacing.hair,
+  },
   chip: {
     minHeight: isAndroid ? 40 : touch.min,
     paddingHorizontal: spacing.gutter,

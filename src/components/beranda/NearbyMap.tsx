@@ -51,12 +51,15 @@ export function NearbyMap({
   groups,
   lapakById,
   onRefresh,
+  onSelectSeller,
 }: {
   position: LatLng;
   readAt: Date;
   groups: LapakGroup<NearbyListing>[];
   lapakById: ReadonlyMap<string, Lapak>;
   onRefresh: () => void;
+  /** Penanda diketuk: lompat ke baris lapak (grup: lapak pertama di grup). */
+  onSelectSeller?: (sellerId: string) => void;
 }) {
   const { colors, scheme } = useTheme();
   const dark = scheme === 'dark';
@@ -98,7 +101,12 @@ export function NearbyMap({
               if (marker.kind === 'seller') {
                 const name = lapakById.get(marker.sellerId)?.publicName ?? '';
                 return (
-                  <Marker key={marker.key} id={marker.key} lngLat={lngLat}>
+                  <Marker
+                    key={marker.key}
+                    id={marker.key}
+                    lngLat={lngLat}
+                    onPress={() => onSelectSeller?.(marker.sellerId)}
+                  >
                     <View
                       accessible
                       accessibilityLabel={`${name}, ${marker.listingCount} barang`}
@@ -123,7 +131,12 @@ export function NearbyMap({
                 );
               }
               return (
-                <Marker key={marker.key} id={marker.key} lngLat={lngLat}>
+                <Marker
+                  key={marker.key}
+                  id={marker.key}
+                  lngLat={lngLat}
+                  onPress={() => onSelectSeller?.(marker.sellerIds[0])}
+                >
                   <View
                     accessible
                     accessibilityLabel={`Grup ${marker.sellerCount} penjual di area ini`}

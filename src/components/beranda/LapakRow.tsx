@@ -16,20 +16,25 @@ export function LapakRow({
   band,
   results,
   first,
+  onLayout,
 }: {
   lapak: Lapak;
   band: DistanceBand;
   results: DiscoveryResult<NearbyListing>[];
   first: boolean;
+  onLayout?: (y: number) => void;
 }) {
   const { colors } = useTheme();
 
   return (
-    <View style={[styles.row, !first && { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth }]}>
+    <View
+      onLayout={(event) => onLayout?.(event.nativeEvent.layout.y)}
+      style={[styles.row, !first && { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth }]}
+    >
       <View
         style={styles.who}
         accessible
-        accessibilityLabel={`${lapak.publicName}, ${lapak.successfulHandoverCount} serah terima, ${lapak.transactionPartnerCount} pembeli, jarak ${band}`}
+        accessibilityLabel={`${lapak.publicName}, ${lapak.successfulHandoverCount === 0 ? 'penjual baru' : `${lapak.successfulHandoverCount} serah terima, ${lapak.transactionPartnerCount} pembeli`}, jarak ${band}`}
       >
         <View style={[styles.avatar, { backgroundColor: colors.bed, borderColor: colors.line }]}>
           <Text style={[styles.initials, { color: colors.ink }]}>{sellerInitials(lapak.publicName)}</Text>
@@ -38,19 +43,14 @@ export function LapakRow({
           <Text style={[typography.titleSeller, { color: colors.ink }]} numberOfLines={1}>
             {lapak.publicName}
           </Text>
-          <View style={styles.trust}>
-            <View style={styles.trustItem}>
-              <Icon name="hand" color={colors.muted} size={16} />
-              <Text style={[typography.caption, { color: colors.muted }]}>
-                {lapak.successfulHandoverCount} serah terima
-              </Text>
-            </View>
-            <View style={styles.trustItem}>
-              <Icon name="people" color={colors.muted} size={16} />
-              <Text style={[typography.caption, { color: colors.muted }]}>
-                {lapak.transactionPartnerCount} pembeli
-              </Text>
-            </View>
+          {/* Satu baris supaya muat di HP 360dp; penjual tanpa riwayat disebut apa adanya. */}
+          <View style={styles.trustItem}>
+            <Icon name="hand" color={colors.muted} size={16} />
+            <Text style={[typography.caption, styles.trustText, { color: colors.muted }]} numberOfLines={1}>
+              {lapak.successfulHandoverCount === 0
+                ? 'Penjual baru'
+                : `${lapak.successfulHandoverCount} serah terima, ${lapak.transactionPartnerCount} pembeli`}
+            </Text>
           </View>
         </View>
         <BandChip band={band} />
@@ -82,7 +82,13 @@ export function BandChip({ band }: { band: DistanceBand }) {
 
 const styles = StyleSheet.create({
   row: { paddingTop: 18, paddingBottom: 6, paddingLeft: spacing.gutter, marginTop: 10 },
-  who: { flexDirection: 'row', alignItems: 'center', gap: spacing.snug, paddingRight: spacing.gutter, marginBottom: spacing.snug },
+  who: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.snug,
+    paddingRight: spacing.gutter,
+    marginBottom: spacing.snug,
+  },
   avatar: {
     width: 48,
     height: 48,
@@ -93,8 +99,8 @@ const styles = StyleSheet.create({
   },
   initials: { fontSize: 16, fontWeight: '600' },
   identity: { flex: 1, gap: 2 },
-  trust: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.snug },
   trustItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.hair },
+  trustText: { flexShrink: 1 },
   band: { borderRadius: radius.band, paddingVertical: 7, paddingHorizontal: 9 },
   rail: { gap: spacing.snug, paddingRight: spacing.gutter },
 });
