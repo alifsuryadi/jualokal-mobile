@@ -1,6 +1,7 @@
-import { Image, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { ListingImage } from '@/components/ListingImage';
 import { conditionLabel, formatPriceShort } from '@/domain/discovery';
 import type { NearbyListing } from '@/lib/discovery';
 import { radius, typography, useTheme } from '@/theme';
@@ -10,15 +11,6 @@ import { radius, typography, useTheme } from '@/theme';
  * Foto masih sketsa landing (placeholder sampai foto asli tersedia); bed dan tag sudah
  * siap menerima foto sungguhan tanpa diubah.
  */
-
-export const SKETCHES: Record<string, ImageSourcePropType> = {
-  dress: require('../../../assets/sketches/sketch-dress.webp'),
-  camera: require('../../../assets/sketches/sketch-camera.webp'),
-  cap: require('../../../assets/sketches/sketch-cap.webp'),
-  sneakers: require('../../../assets/sketches/sketch-sneakers.webp'),
-  handbag: require('../../../assets/sketches/sketch-handbag.webp'),
-  'books-lamp': require('../../../assets/sketches/sketch-books-lamp.webp'),
-};
 
 export const ITEM_SIZE = 132;
 const TAG_HEIGHT = 28;
@@ -30,7 +22,6 @@ export function formatPriceFull(priceIdr: number): string {
 
 export function ItemCard({ listing, alt, onPress }: { listing: NearbyListing; alt: boolean; onPress?: () => void }) {
   const { colors } = useTheme();
-  const sketch = SKETCHES[listing.photoKeys[0] ?? ''];
   const condition = conditionLabel(listing.conditionId);
 
   return (
@@ -42,7 +33,7 @@ export function ItemCard({ listing, alt, onPress }: { listing: NearbyListing; al
       style={({ pressed }) => [styles.item, pressed && styles.pressed]}
     >
       <View style={[styles.bed, { backgroundColor: alt ? colors.photoAlt : colors.photo }]}>
-        {sketch ? <Image source={sketch} style={styles.sketch} resizeMode="contain" /> : null}
+        <ListingImage thumb={listing.thumb} photoKeys={listing.photoKeys} />
         <TagString />
         <PriceTag label={formatPriceShort(listing.priceIdr)} />
       </View>
@@ -104,7 +95,6 @@ const styles = StyleSheet.create({
   item: { width: ITEM_SIZE },
   pressed: { opacity: 0.85 },
   bed: { width: ITEM_SIZE, height: ITEM_SIZE, borderRadius: radius.bed, overflow: 'hidden' },
-  sketch: { position: 'absolute', top: '7%', left: '7%', right: '7%', bottom: '7%', width: undefined, height: undefined },
   string: {
     position: 'absolute',
     left: 4,

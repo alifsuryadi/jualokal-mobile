@@ -13,12 +13,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { formatPriceFull, PriceTag, SKETCHES, TagString } from '@/components/beranda/ItemCard';
+import { formatPriceFull, PriceTag, TagString } from '@/components/beranda/ItemCard';
 import { BandChip } from '@/components/beranda/LapakRow';
 import { Icon } from '@/components/Icon';
+import { SKETCHES } from '@/components/ListingImage';
 import { ActionBar, Button, Helper, Notice } from '@/components/ui';
 import { categoryLabel, conditionLabel, isCategoryId, isDistanceBand, sellerInitials } from '@/domain/discovery';
 import { fetchListingDetail, type DetailResult } from '@/lib/discovery';
+import { fetchListingPhoto } from '@/lib/selling';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
 /**
@@ -119,7 +121,13 @@ export default function DetailBarang() {
         scrollEventThrottle={32}
         onScroll={(event) => setPastPhoto(event.nativeEvent.contentOffset.y > PHOTO_HEIGHT - insets.top)}
       >
-        <PhotoPager photoKeys={listing.photoKeys} priceLabel={formatPriceFull(listing.priceIdr)} />
+        <PhotoPager
+          listingId={listing.id}
+          photoKeys={listing.photoKeys}
+          photoCount={listing.photoCount}
+          thumb={listing.thumb}
+          priceLabel={formatPriceFull(listing.priceIdr)}
+        />
 
         <View style={styles.body}>
           <Text accessibilityRole="header" style={[typography.headline, { color: colors.ink }]}>
@@ -138,7 +146,8 @@ export default function DetailBarang() {
               {/* Aturan Dua Puluh Satu: di bawah 21px nama penjual memakai font platform 600. */}
               <Text style={[styles.sellerName, { color: colors.ink }]}>{lapak.publicName}</Text>
               <Text style={[typography.caption, { color: colors.muted }]}>
-                Terverifikasi, {lapak.successfulHandoverCount} serah terima dengan {lapak.transactionPartnerCount} pembeli
+                Terverifikasi, {lapak.successfulHandoverCount} serah terima dengan {lapak.transactionPartnerCount}{' '}
+                pembeli
               </Text>
             </View>
             {band ? <BandChip band={band} /> : null}
@@ -184,50 +193,118 @@ export default function DetailBarang() {
   );
 }
 
-/** Foto barang selebar layar, bisa digeser kalau lebih dari satu (penghitung "Foto 1 dari N"). */
-function PhotoPager({ photoKeys, priceLabel }: { photoKeys: string[]; priceLabel: string }) {
-  const { colors } = useTheme();
+type Page = { kind: 'sketch'; key: string } | { kind: 'photo'; index: number };
+
+/**
+ * Foto barang selebar layar, bisa digeser kalau lebih dari satu ("Foto 1 dari N").
+ * Foto asli (maks. 5) dimuat dari `listing_photos` saat layar dibuka; selama memuat, thumbnail tampil dulu.
+ * Data seed memakai sketsa (`photo_keys`).
+ */
+function PhotoPager({
+  listingId,
+  photoKeys,
+  photoCount,
+  thumb,
+  priceLabel,
+}: {
+  listingId: string;
+  photoKeys: string[];
+  photoCount: number;
+  thumb: string | null;
+  priceLabel: string;
+}) {
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
-  const keys = photoKeys.length > 0 ? photoKeys : [''];
+  const pages: Page[] =
+    photoKeys.length > 0
+      ? photoKeys.map((key) => ({ kind: 'sketch', key }))
+      : photoCount > 0
+        ? Array.from({ length: photoCount }, (_, i) => ({ kind: 'photo', index: i }))
+        : [{ kind: 'sketch', key: '' }];
 
   return (
     <View style={{ height: PHOTO_HEIGHT }}>
       <FlatList
-        data={keys}
-        keyExtractor={(key, i) => `${key}-${i}`}
+        data={pages}
+        keyExtractor={(page, i) => (page.kind === 'sketch' ? `s-${page.key}-${i}` : `p-${page.index}`)}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
-        renderItem={({ item, index: i }) => {
-          const sketch = SKETCHES[item];
-          return (
-            <View
-              accessible
-              accessibilityLabel={`Foto ${i + 1} dari ${keys.length}`}
-              style={{ width, height: PHOTO_HEIGHT, backgroundColor: i % 2 ? colors.photoAlt : colors.photo }}
-            >
-              {sketch ? <Image source={sketch} style={styles.sketch} resizeMode="contain" /> : null}
-            </View>
-          );
-        }}
+        renderItem={({ item, index: i }) => (
+          <View
+            accessible
+            accessibilityLabel={`Foto ${i + 1} dari ${pages.length}`}
+            style={{ width, height: PHOTO_HEIGHT }}
+          >
+            {item.kind === 'sketch' ? (
+              <SketchPage sketchKey={item.key} alt={i % 2 === 1} />
+            ) : (
+              <PhotoPage listingId={listingId} index={item.index} thumb={i === 0 ? thumb : null} />
+            )}
+          </View>
+        )}
       />
       <TagString large />
       <PriceTag label={priceLabel} large />
-      {keys.length > 1 ? (
-        <View style={[styles.counter, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.counterText, { color: colors.ink }]}>
-            Foto {index + 1} dari {keys.length}
-          </Text>
-        </View>
+      {pages.length > 1 ? <Counter text={`Foto ${index + 1} dari ${pages.length}`} /> : null}
+    </View>
+  );
+}
+
+function SketchPage({ sketchKey, alt }: { sketchKey: string; alt: boolean }) {
+  const { colors } = useTheme();
+  const sketch = SKETCHES[sketchKey];
+  return (
+    <View style={[styles.fill, { backgroundColor: alt ? colors.photoAlt : colors.photo }]}>
+      {sketch ? <Image source={sketch} style={styles.sketch} resizeMode="contain" /> : null}
+    </View>
+  );
+}
+
+function PhotoPage({ listingId, index, thumb }: { listingId: string; index: number; thumb: string | null }) {
+  const { colors } = useTheme();
+  const [uri, setUri] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchListingPhoto(listingId, index)
+      .then((value) => {
+        if (!active) return;
+        if (value) setUri(value);
+        else setFailed(true);
+      })
+      .catch(() => active && setFailed(true));
+    return () => {
+      active = false;
+    };
+  }, [listingId, index]);
+
+  const shown = uri ?? (thumb ? `data:image/jpeg;base64,${thumb}` : null);
+  return (
+    <View style={[styles.fill, styles.centerContent, { backgroundColor: colors.photo }]}>
+      {shown ? <Image source={{ uri: shown }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      {!uri && !failed ? <ActivityIndicator color={colors.muted} /> : null}
+      {failed && !shown ? (
+        <Text style={[typography.caption, { color: colors.muted }]}>Foto belum bisa dimuat.</Text>
       ) : null}
+    </View>
+  );
+}
+
+function Counter({ text }: { text: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.counter, { backgroundColor: colors.surface }]}>
+      <Text style={[styles.counterText, { color: colors.ink }]}>{text}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  centerContent: { alignItems: 'center', justifyContent: 'center' },
   statusBar: { position: 'absolute', top: 0, left: 0, right: 0 },
   stateBody: { paddingHorizontal: spacing.gutter, gap: spacing.snug },
   round: {
@@ -246,7 +323,15 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
-  sketch: { position: 'absolute', top: '14%', left: '14%', right: '14%', bottom: '14%', width: undefined, height: undefined },
+  sketch: {
+    position: 'absolute',
+    top: '14%',
+    left: '14%',
+    right: '14%',
+    bottom: '14%',
+    width: undefined,
+    height: undefined,
+  },
   counter: {
     position: 'absolute',
     right: spacing.gutter,

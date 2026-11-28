@@ -72,5 +72,10 @@ npx eas-cli@latest build --profile development --platform android
 - `firestore.rules`: penjaga utama data (paket Spark, tanpa Cloud Functions; lihat MOBILE_PLAN §7).
   Uji dengan `npm run test:rules`. Repo web harus memakai file yang sama kalau berbagi project.
 - `scripts/rules.test.mjs`: uji rules (`node --test` + `@firebase/rules-unit-testing`).
-- `src/domain/`: aturan murni (discovery, band jarak, titik area ±1 km). Uji: `npm run test:domain`.
+- `src/domain/`: aturan murni (discovery, band jarak, titik area ±1 km, validasi dan bentuk
+  dokumen jual). Uji: `npm run test:domain`.
+- `src/app/jual/`: aktivasi seller (pilih titik awal di peta) dan tambah barang (3–5 foto,
+  dikompres di HP lalu disimpan di Firestore).
+- `scripts/rules-jual.test.mjs`: uji rules seller, kuota slot, listing, dan foto. Memakai
+  pembentuk dokumen yang sama dengan app.
 - `scripts/seed.mjs`: data contoh lapak/listing untuk emulator (`npm run seed -- <lat> <lng>`).

@@ -129,8 +129,13 @@ await env.withSecurityRulesDisabled(async (ctx) => {
       transaction_partner_count: seller.partners,
       area_lat: area.lat,
       area_lng: area.lng,
+      area_row: area.row,
+      area_col: area.col,
       area_cell: area.cell,
       is_active: true,
+      active_listing_count: listings.filter((l) => l.seller === seller.id && (l.status ?? 'active') === 'active').length,
+      last_listing_id: null,
+      created_at: Timestamp.fromMillis(now),
       updated_at: Timestamp.fromMillis(now),
     });
   }

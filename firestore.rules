@@ -12,7 +12,13 @@ rules_version = '2';
 //   Repo web harus memakai file yang sama kalau berbagi project hosted.
 // - `lapak` (profil publik seller) dan `listings` hanya bisa dibaca member terverifikasi.
 //   Lokasi di dokumen itu hanya titik area yang dibulatkan ±1 km (`snapToAreaCell`),
-//   tidak pernah Home Anchor. Penulisan dari client belum dibuka (menyusul di feat/jual).
+//   tidak pernah Home Anchor.
+// - Jual (feat/jual): titik awal seller disimpan di `seller_anchors/{uid}`, hanya bisa
+//   dibaca pemiliknya dan hanya dibuat sekali. Lapak publik memakai indeks sel grid
+//   (bilangan bulat) dan rules memastikan titik publik adalah tengah sel. Kuota 5 slot
+//   dijaga counter `active_listing_count` di lapak yang wajib berubah dalam batch yang
+//   sama dengan listing yang dihitung (`last_listing_id`). Foto listing 3–5 dokumen
+//   `listing_photos/{listingId}_{i}`; thumbnail kecil ada di dokumen listing.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -27,6 +33,149 @@ service cloud.firestore {
 
     function isSelf(memberId) {
       return signedIn() && request.auth.uid == memberId;
+    }
+
+    function path(coll, id) {
+      return /databases/$(database)/documents/$(coll)/$(id);
+    }
+
+    function isOptionalText(value, max) {
+      return value == null || (value is string && value.size() <= max);
+    }
+
+    // ---- Jual ------------------------------------------------------------------
+
+    function isValidAnchor() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['lat', 'lng', 'created_at'])
+        && d.keys().hasAll(['lat', 'lng', 'created_at'])
+        && d.lat is number && d.lat >= -90 && d.lat <= 90
+        && d.lng is number && d.lng >= -180 && d.lng <= 180
+        && d.created_at == request.time;
+    }
+
+    function publicNameOf(p) {
+      return p.public_last_initial == null
+        ? p.public_first_name
+        : p.public_first_name + ' ' + p.public_last_initial + '.';
+    }
+
+    function isNewLapak(sellerId) {
+      let d = request.resource.data;
+      let p = get(path('member_profiles', sellerId)).data;
+      return d.keys().hasOnly([
+          'seller_id', 'public_name', 'successful_handover_count', 'transaction_partner_count',
+          'area_lat', 'area_lng', 'area_row', 'area_col', 'area_cell', 'is_active',
+          'active_listing_count', 'last_listing_id', 'created_at', 'updated_at'])
+        && d.keys().hasAll([
+          'seller_id', 'public_name', 'successful_handover_count', 'transaction_partner_count',
+          'area_lat', 'area_lng', 'area_row', 'area_col', 'area_cell', 'is_active',
+          'active_listing_count', 'last_listing_id', 'created_at', 'updated_at'])
+        && p.identity_verification_status == 'simulated_verified'
+        && p.is_restricted == false
+        && d.seller_id == sellerId
+        && d.public_name == publicNameOf(p)
+        && d.successful_handover_count == p.successful_handover_count
+        && d.transaction_partner_count == p.transaction_partner_count
+        // Titik publik wajib tengah sel grid 0,01°, jadi titik awal tidak bisa ikut bocor.
+        && d.area_row is int && d.area_col is int
+        && math.abs(d.area_lat - (d.area_row + 0.5) * 0.01) < 0.000001
+        && math.abs(d.area_lng - (d.area_col + 0.5) * 0.01) < 0.000001
+        && d.area_cell == string(d.area_row) + '_' + string(d.area_col)
+        && d.is_active == true
+        && d.active_listing_count == 0
+        && d.last_listing_id == null
+        && d.created_at == request.time
+        && d.updated_at == request.time
+        && existsAfter(path('seller_anchors', sellerId));
+    }
+
+    // Counter slot hanya boleh berubah ±1 bersama listing yang disebut `last_listing_id`.
+    function isSlotChange(sellerId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let listingId = after.last_listing_id;
+      return after.diff(before).affectedKeys().hasOnly(['active_listing_count', 'last_listing_id', 'updated_at'])
+        && after.updated_at == request.time
+        && listingId is string
+        && (
+          (after.active_listing_count == before.active_listing_count + 1
+            && after.active_listing_count <= 5
+            && !exists(path('listings', listingId))
+            && getAfter(path('listings', listingId)).data.status == 'active'
+            && getAfter(path('listings', listingId)).data.seller_id == sellerId)
+          ||
+          (after.active_listing_count == before.active_listing_count - 1
+            && after.active_listing_count >= 0
+            && get(path('listings', listingId)).data.status == 'active'
+            && getAfter(path('listings', listingId)).data.status == 'withdrawn'
+            && getAfter(path('listings', listingId)).data.seller_id == sellerId)
+        );
+    }
+
+    function photoExistsAfter(listingId, index) {
+      return existsAfter(path('listing_photos', listingId + '_' + string(index)));
+    }
+
+    function isNewListing(listingId) {
+      let d = request.resource.data;
+      let uid = request.auth.uid;
+      let lapakBefore = get(path('lapak', uid)).data;
+      let lapakAfter = getAfter(path('lapak', uid)).data;
+      return d.keys().hasOnly([
+          'listing_id', 'seller_id', 'title', 'category', 'condition', 'price_idr', 'photo_keys',
+          'photo_count', 'thumb', 'status', 'published_at', 'area_lat', 'area_lng',
+          'defects', 'included', 'size'])
+        && d.keys().hasAll([
+          'listing_id', 'seller_id', 'title', 'category', 'condition', 'price_idr', 'photo_keys',
+          'photo_count', 'thumb', 'status', 'published_at', 'area_lat', 'area_lng',
+          'defects', 'included', 'size'])
+        && d.listing_id == listingId
+        && d.seller_id == uid
+        && d.title is string && d.title.size() >= 3 && d.title.size() <= 80 && d.title == d.title.trim()
+        && d.category in ['pakaian', 'aksesori', 'elektronik_kecil', 'buku', 'mainan', 'hobi', 'rumah_tangga']
+        && d.condition in ['seperti_baru', 'sangat_baik', 'baik', 'cukup']
+        && d.price_idr is int && d.price_idr >= 1000 && d.price_idr <= 100000000
+        && d.photo_keys == []
+        && d.photo_count is int && d.photo_count >= 3 && d.photo_count <= 5
+        && d.thumb is string && d.thumb.size() <= 40000
+        && d.status == 'active'
+        && d.published_at == request.time
+        && d.area_lat == lapakBefore.area_lat
+        && d.area_lng == lapakBefore.area_lng
+        && isOptionalText(d.defects, 300)
+        && isOptionalText(d.included, 300)
+        && isOptionalText(d.size, 120)
+        && lapakAfter.active_listing_count == lapakBefore.active_listing_count + 1
+        && lapakAfter.last_listing_id == listingId
+        && photoExistsAfter(listingId, 0)
+        && photoExistsAfter(listingId, 1)
+        && photoExistsAfter(listingId, 2)
+        && (d.photo_count < 4 || photoExistsAfter(listingId, 3))
+        && (d.photo_count < 5 || photoExistsAfter(listingId, 4));
+    }
+
+    function isWithdrawal(listingId) {
+      let uid = request.auth.uid;
+      return resource.data.seller_id == uid
+        && resource.data.status == 'active'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'withdrawn'
+        && getAfter(path('lapak', uid)).data.active_listing_count
+          == get(path('lapak', uid)).data.active_listing_count - 1
+        && getAfter(path('lapak', uid)).data.last_listing_id == listingId;
+    }
+
+    function isNewPhoto(photoId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['listing_id', 'seller_id', 'index', 'data', 'created_at'])
+        && d.keys().hasAll(['listing_id', 'seller_id', 'index', 'data', 'created_at'])
+        && d.seller_id == request.auth.uid
+        && d.listing_id is string
+        && d.index is int && d.index >= 0 && d.index <= 4
+        && photoId == d.listing_id + '_' + string(d.index)
+        && d.data is string && d.data.size() >= 1000 && d.data.size() <= 900000
+        && d.created_at == request.time;
     }
 
     function isDefaultProfile(memberId) {
@@ -87,17 +236,35 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    match /lapak/{sellerId} {
-      allow get, list: if isVerifiedViewer();
-      allow write: if false;
+    match /seller_anchors/{sellerId} {
+      allow get: if isSelf(sellerId);
+      allow create: if isSelf(sellerId) && isValidAnchor();
+      allow list, update, delete: if false;
     }
 
-    // Rules bukan filter: query daftar listing WAJIB menyertakan `status == 'active'`.
+    match /lapak/{sellerId} {
+      allow get, list: if isVerifiedViewer();
+      allow create: if isSelf(sellerId) && isNewLapak(sellerId);
+      allow update: if isSelf(sellerId) && isSlotChange(sellerId);
+      allow delete: if false;
+    }
+
+    // Rules bukan filter: query listing orang lain WAJIB menyertakan `status == 'active'`;
+    // query milik sendiri WAJIB menyertakan `seller_id == uid`.
     match /listings/{listingId} {
       allow get: if isVerifiedViewer()
         && (resource.data.status == 'active' || resource.data.seller_id == request.auth.uid);
-      allow list: if isVerifiedViewer() && resource.data.status == 'active';
-      allow write: if false;
+      allow list: if isVerifiedViewer()
+        && (resource.data.status == 'active' || resource.data.seller_id == request.auth.uid);
+      allow create: if signedIn() && isNewListing(listingId);
+      allow update: if signedIn() && isWithdrawal(listingId);
+      allow delete: if false;
+    }
+
+    match /listing_photos/{photoId} {
+      allow get: if signedIn() && (resource.data.seller_id == request.auth.uid || isVerifiedViewer());
+      allow create: if signedIn() && isNewPhoto(photoId);
+      allow list, update, delete: if false;
     }
 
     match /{document=**} {

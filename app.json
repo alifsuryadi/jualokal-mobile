@@ -50,7 +50,15 @@
           "isAndroidForegroundServiceEnabled": false
         }
       ],
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Jualokal memakai foto pilihanmu untuk barang yang kamu jual.",
+          "cameraPermission": "Jualokal memakai kamera untuk memotret barang yang kamu jual.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

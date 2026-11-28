@@ -65,7 +65,7 @@ describe('snapToAreaCell', () => {
     const a = snapToAreaCell({ lat: -6.2011, lng: 106.8412 });
     const b = snapToAreaCell({ lat: -6.2099, lng: 106.8488 });
     assert.deepEqual(a, b);
-    assert.deepEqual(a, { lat: -6.205, lng: 106.845, cell: '-621_10684' });
+    assert.deepEqual(a, { lat: -6.205, lng: 106.845, row: -621, col: 10684, cell: '-621_10684' });
   });
 
   test('titik area tidak lebih dari ±0,8 km dari anchor', () => {
