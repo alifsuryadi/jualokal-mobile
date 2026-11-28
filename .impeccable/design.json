@@ -1,0 +1,1227 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T03:41:08+00:00",
+  "title": "Design System: Jualokal Mobile",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Mint Canvas",
+        "canonical": "#f4fbef",
+        "tonalRamp": [
+          "#0a0c08",
+          "#232621",
+          "#3f443c",
+          "#5e635a",
+          "#7f847b",
+          "#a2a79e",
+          "#c6cbc3",
+          "#ecf0ea"
+        ],
+        "mode": "light",
+        "darkPair": "canvas-dark"
+      },
+      "canvas-dark": {
+        "role": "neutral",
+        "displayName": "Mint Canvas (dark)",
+        "canonical": "#0e1912",
+        "tonalRamp": [
+          "#080d09",
+          "#202722",
+          "#3b453e",
+          "#59655d",
+          "#79867d",
+          "#9da8a1",
+          "#c2ccc5",
+          "#e9f1eb"
+        ],
+        "mode": "dark",
+        "lightPair": "canvas"
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Leaf Surface",
+        "canonical": "#fbfef8",
+        "tonalRamp": [
+          "#0b0c0a",
+          "#242623",
+          "#41433f",
+          "#60625d",
+          "#81837e",
+          "#a4a6a1",
+          "#c8cac6",
+          "#edefec"
+        ],
+        "mode": "light",
+        "darkPair": "surface-dark"
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Leaf Surface (dark)",
+        "canonical": "#15241b",
+        "tonalRamp": [
+          "#070d09",
+          "#1e2822",
+          "#39463e",
+          "#56665c",
+          "#77877c",
+          "#9ba9a0",
+          "#c0cdc5",
+          "#e7f1eb"
+        ],
+        "mode": "dark",
+        "lightPair": "surface"
+      },
+      "shell": {
+        "role": "primary",
+        "displayName": "Forest Shell",
+        "canonical": "#173c2b",
+        "tonalRamp": [
+          "#020f08",
+          "#142a20",
+          "#2d493b",
+          "#486a58",
+          "#688c79",
+          "#8fae9d",
+          "#b6d1c2",
+          "#dff5e9"
+        ],
+        "mode": "light",
+        "darkPair": "shell-dark"
+      },
+      "shell-dark": {
+        "role": "primary",
+        "displayName": "Forest Shell (dark)",
+        "canonical": "#1d3326",
+        "tonalRamp": [
+          "#050e08",
+          "#1b2920",
+          "#35473c",
+          "#51675a",
+          "#72897a",
+          "#97ab9e",
+          "#bdcec3",
+          "#e4f3e9"
+        ],
+        "mode": "dark",
+        "lightPair": "shell"
+      },
+      "on-shell": {
+        "role": "neutral",
+        "displayName": "On-Shell Mint",
+        "canonical": "#f4fbef",
+        "tonalRamp": [
+          "#0a0c08",
+          "#232621",
+          "#3f443c",
+          "#5e635a",
+          "#7f847b",
+          "#a2a79e",
+          "#c6cbc3",
+          "#ecf0ea"
+        ],
+        "mode": "light",
+        "darkPair": "on-shell-dark"
+      },
+      "on-shell-dark": {
+        "role": "neutral",
+        "displayName": "On-Shell Mint (dark)",
+        "canonical": "#e8f2e1",
+        "tonalRamp": [
+          "#090c07",
+          "#22271f",
+          "#3e443a",
+          "#5c6457",
+          "#7d8577",
+          "#a0a89b",
+          "#c5ccc1",
+          "#ebf0e8"
+        ],
+        "mode": "dark",
+        "lightPair": "on-shell"
+      },
+      "lime": {
+        "role": "primary",
+        "displayName": "Pond Lime",
+        "canonical": "#ccfb5e",
+        "tonalRamp": [
+          "#040f00",
+          "#192d00",
+          "#324d00",
+          "#4d6f00",
+          "#6c9200",
+          "#91b43d",
+          "#b8d77a",
+          "#e0fbb1"
+        ],
+        "mode": "both"
+      },
+      "on-lime": {
+        "role": "primary",
+        "displayName": "On-Lime Forest",
+        "canonical": "#173c2b",
+        "tonalRamp": [
+          "#020f08",
+          "#142a20",
+          "#2d493b",
+          "#486a58",
+          "#688c79",
+          "#8fae9d",
+          "#b6d1c2",
+          "#dff5e9"
+        ],
+        "mode": "both"
+      },
+      "lime-soft": {
+        "role": "secondary",
+        "displayName": "Lime Wash",
+        "canonical": "#e4f9b0",
+        "tonalRamp": [
+          "#080e00",
+          "#202900",
+          "#3c4813",
+          "#59692a",
+          "#7a8b4b",
+          "#9dad76",
+          "#c2d0a2",
+          "#e9f4cf"
+        ],
+        "mode": "light",
+        "darkPair": "lime-soft-dark"
+      },
+      "lime-soft-dark": {
+        "role": "secondary",
+        "displayName": "Lime Wash (dark)",
+        "canonical": "#2a3d1a",
+        "tonalRamp": [
+          "#060e02",
+          "#1d2914",
+          "#38482c",
+          "#556846",
+          "#758a66",
+          "#9aac8c",
+          "#bfcfb4",
+          "#e6f4dd"
+        ],
+        "mode": "dark",
+        "lightPair": "lime-soft"
+      },
+      "lime-line": {
+        "role": "secondary",
+        "displayName": "Lime Wash Edge",
+        "canonical": "#b6e34a",
+        "tonalRamp": [
+          "#040f00",
+          "#192c00",
+          "#324d00",
+          "#4d6f00",
+          "#6d9200",
+          "#91b442",
+          "#b8d77d",
+          "#e0fab3"
+        ],
+        "mode": "light",
+        "darkPair": "lime-line-dark"
+      },
+      "lime-line-dark": {
+        "role": "secondary",
+        "displayName": "Lime Wash Edge (dark)",
+        "canonical": "#4f6b22",
+        "tonalRamp": [
+          "#050f00",
+          "#1b2b00",
+          "#354a12",
+          "#516b29",
+          "#718d4b",
+          "#96af76",
+          "#bcd2a2",
+          "#e4f6cf"
+        ],
+        "mode": "dark",
+        "lightPair": "lime-line"
+      },
+      "bed": {
+        "role": "neutral",
+        "displayName": "UI Bed",
+        "canonical": "#f7f1e5",
+        "tonalRamp": [
+          "#0d0b07",
+          "#28251f",
+          "#45423a",
+          "#656157",
+          "#878278",
+          "#a9a49c",
+          "#ccc9c1",
+          "#f1eee8"
+        ],
+        "mode": "light",
+        "darkPair": "bed-dark"
+      },
+      "bed-dark": {
+        "role": "neutral",
+        "displayName": "UI Bed (dark)",
+        "canonical": "#22291f",
+        "tonalRamp": [
+          "#090c08",
+          "#222720",
+          "#3e443c",
+          "#5c6459",
+          "#7d857a",
+          "#a0a89d",
+          "#c5cbc3",
+          "#ebf0e9"
+        ],
+        "mode": "dark",
+        "lightPair": "bed"
+      },
+      "bed-alt": {
+        "role": "neutral",
+        "displayName": "UI Bed Alt",
+        "canonical": "#ece6d6",
+        "tonalRamp": [
+          "#0d0b06",
+          "#28251d",
+          "#464237",
+          "#666154",
+          "#878275",
+          "#a9a599",
+          "#cdc9bf",
+          "#f1eee6"
+        ],
+        "mode": "light",
+        "darkPair": "bed-alt-dark"
+      },
+      "bed-alt-dark": {
+        "role": "neutral",
+        "displayName": "UI Bed Alt (dark)",
+        "canonical": "#1b2a20",
+        "tonalRamp": [
+          "#070d09",
+          "#1e2821",
+          "#39463d",
+          "#56665b",
+          "#77877c",
+          "#9ba99f",
+          "#c0cdc4",
+          "#e7f2ea"
+        ],
+        "mode": "dark",
+        "lightPair": "bed-alt"
+      },
+      "photo": {
+        "role": "neutral",
+        "displayName": "Cream Photo Bed",
+        "canonical": "#f7f1e5",
+        "tonalRamp": [
+          "#0d0b07",
+          "#28251f",
+          "#45423a",
+          "#656157",
+          "#878278",
+          "#a9a49c",
+          "#ccc9c1",
+          "#f1eee8"
+        ],
+        "mode": "light",
+        "darkPair": "photo-dark"
+      },
+      "photo-dark": {
+        "role": "neutral",
+        "displayName": "Cream Photo Bed (dark)",
+        "canonical": "#e4dccb",
+        "tonalRamp": [
+          "#0e0b06",
+          "#29251c",
+          "#474136",
+          "#676153",
+          "#888273",
+          "#aaa498",
+          "#cec9be",
+          "#f2eee5"
+        ],
+        "mode": "dark",
+        "lightPair": "photo"
+      },
+      "photo-alt": {
+        "role": "neutral",
+        "displayName": "Cream Photo Bed Alt",
+        "canonical": "#ece6d6",
+        "tonalRamp": [
+          "#0d0b06",
+          "#28251d",
+          "#464237",
+          "#666154",
+          "#878275",
+          "#a9a599",
+          "#cdc9bf",
+          "#f1eee6"
+        ],
+        "mode": "light",
+        "darkPair": "photo-alt-dark"
+      },
+      "photo-alt-dark": {
+        "role": "neutral",
+        "displayName": "Cream Photo Bed Alt (dark)",
+        "canonical": "#d8d0bd",
+        "tonalRamp": [
+          "#0e0b05",
+          "#29251b",
+          "#474235",
+          "#676151",
+          "#898271",
+          "#aba596",
+          "#cec9bc",
+          "#f2eee4"
+        ],
+        "mode": "dark",
+        "lightPair": "photo-alt"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Forest Ink",
+        "canonical": "#17251e",
+        "tonalRamp": [
+          "#070d0a",
+          "#1e2823",
+          "#39453f",
+          "#57655d",
+          "#77877e",
+          "#9ba9a1",
+          "#c1ccc6",
+          "#e8f1ec"
+        ],
+        "mode": "light",
+        "darkPair": "ink-dark"
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Forest Ink (dark)",
+        "canonical": "#e8f2e1",
+        "tonalRamp": [
+          "#090c07",
+          "#22271f",
+          "#3e443a",
+          "#5c6457",
+          "#7d8577",
+          "#a0a89b",
+          "#c5ccc1",
+          "#ebf0e8"
+        ],
+        "mode": "dark",
+        "lightPair": "ink"
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Moss Muted",
+        "canonical": "#42554b",
+        "tonalRamp": [
+          "#060d09",
+          "#1d2822",
+          "#37463e",
+          "#54665d",
+          "#75887d",
+          "#99aaa1",
+          "#bfcdc5",
+          "#e6f2eb"
+        ],
+        "mode": "light",
+        "darkPair": "muted-dark"
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Moss Muted (dark)",
+        "canonical": "#b0c3b5",
+        "tonalRamp": [
+          "#070d08",
+          "#1e2821",
+          "#39463c",
+          "#56665a",
+          "#77877b",
+          "#9ba99f",
+          "#c0cdc4",
+          "#e7f2ea"
+        ],
+        "mode": "dark",
+        "lightPair": "muted"
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "rgba(23,60,43,.16)",
+        "tonalRamp": [
+          "#020f08",
+          "#142a20",
+          "#2d493b",
+          "#486a58",
+          "#688c79",
+          "#8fae9d",
+          "#b6d1c2",
+          "#dff5e9"
+        ],
+        "mode": "light",
+        "darkPair": "line-dark"
+      },
+      "line-dark": {
+        "role": "neutral",
+        "displayName": "Hairline (dark)",
+        "canonical": "rgba(204,251,94,.14)",
+        "tonalRamp": [
+          "#040f00",
+          "#192d00",
+          "#324d00",
+          "#4d6f00",
+          "#6c9200",
+          "#91b43d",
+          "#b8d77a",
+          "#e0fbb1"
+        ],
+        "mode": "dark",
+        "lightPair": "line"
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "rgba(23,60,43,.3)",
+        "tonalRamp": [
+          "#020f08",
+          "#142a20",
+          "#2d493b",
+          "#486a58",
+          "#688c79",
+          "#8fae9d",
+          "#b6d1c2",
+          "#dff5e9"
+        ],
+        "mode": "light",
+        "darkPair": "line-strong-dark"
+      },
+      "line-strong-dark": {
+        "role": "neutral",
+        "displayName": "Strong Hairline (dark)",
+        "canonical": "rgba(204,251,94,.28)",
+        "tonalRamp": [
+          "#040f00",
+          "#192d00",
+          "#324d00",
+          "#4d6f00",
+          "#6c9200",
+          "#91b43d",
+          "#b8d77a",
+          "#e0fbb1"
+        ],
+        "mode": "dark",
+        "lightPair": "line-strong"
+      },
+      "sketch-ink": {
+        "role": "tertiary",
+        "displayName": "Espresso Ink",
+        "canonical": "#31130d",
+        "tonalRamp": [
+          "#150705",
+          "#341f1b",
+          "#553a34",
+          "#7a5850",
+          "#9d7870",
+          "#bd9c95",
+          "#dec2bb",
+          "#ffe9e3"
+        ],
+        "mode": "both"
+      },
+      "focus": {
+        "role": "neutral",
+        "displayName": "Focus Ring",
+        "canonical": "#173c2b",
+        "tonalRamp": [
+          "#020f08",
+          "#142a20",
+          "#2d493b",
+          "#486a58",
+          "#688c79",
+          "#8fae9d",
+          "#b6d1c2",
+          "#dff5e9"
+        ],
+        "mode": "light",
+        "darkPair": "focus-dark"
+      },
+      "focus-dark": {
+        "role": "neutral",
+        "displayName": "Focus Ring (dark)",
+        "canonical": "#ccfb5e",
+        "tonalRamp": [
+          "#040f00",
+          "#192d00",
+          "#324d00",
+          "#4d6f00",
+          "#6c9200",
+          "#91b43d",
+          "#b8d77a",
+          "#e0fbb1"
+        ],
+        "mode": "dark",
+        "lightPair": "focus"
+      },
+      "warn-ink": {
+        "role": "tertiary",
+        "displayName": "Signal Amber Ink",
+        "canonical": "#7a3f0c",
+        "tonalRamp": [
+          "#1b0400",
+          "#3d1a00",
+          "#623511",
+          "#8a5128",
+          "#ae7249",
+          "#cd9874",
+          "#ecbea0",
+          "#ffe6cd"
+        ],
+        "mode": "light",
+        "darkPair": "warn-ink-dark"
+      },
+      "warn-ink-dark": {
+        "role": "tertiary",
+        "displayName": "Signal Amber Ink (dark)",
+        "canonical": "#f2c48a",
+        "tonalRamp": [
+          "#170700",
+          "#361f00",
+          "#593b0d",
+          "#7f5924",
+          "#a27a46",
+          "#c19e72",
+          "#e2c49e",
+          "#ffeacc"
+        ],
+        "mode": "dark",
+        "lightPair": "warn-ink"
+      },
+      "warn-bg": {
+        "role": "tertiary",
+        "displayName": "Signal Amber Wash",
+        "canonical": "#fbecd6",
+        "tonalRamp": [
+          "#0f0a04",
+          "#2b2419",
+          "#4a4032",
+          "#6b5f4e",
+          "#8d806e",
+          "#aea393",
+          "#d1c8ba",
+          "#f5ede2"
+        ],
+        "mode": "light",
+        "darkPair": "warn-bg-dark"
+      },
+      "warn-bg-dark": {
+        "role": "tertiary",
+        "displayName": "Signal Amber Wash (dark)",
+        "canonical": "#3a2a16",
+        "tonalRamp": [
+          "#110a03",
+          "#2d2317",
+          "#4d3f2f",
+          "#6f5e4a",
+          "#917f6a",
+          "#b2a290",
+          "#d4c7b7",
+          "#f8ede0"
+        ],
+        "mode": "dark",
+        "lightPair": "warn-bg"
+      },
+      "warn-line": {
+        "role": "tertiary",
+        "displayName": "Signal Amber Edge",
+        "canonical": "#efc993",
+        "tonalRamp": [
+          "#150800",
+          "#342101",
+          "#563d14",
+          "#7a5b2b",
+          "#9d7c4c",
+          "#bda077",
+          "#dec5a2",
+          "#ffebcf"
+        ],
+        "mode": "light",
+        "darkPair": "warn-line-dark"
+      },
+      "warn-line-dark": {
+        "role": "tertiary",
+        "displayName": "Signal Amber Edge (dark)",
+        "canonical": "#6b4a1e",
+        "tonalRamp": [
+          "#150800",
+          "#342006",
+          "#563c1c",
+          "#7a5a33",
+          "#9d7c53",
+          "#bd9f7c",
+          "#dec4a7",
+          "#ffebd3"
+        ],
+        "mode": "dark",
+        "lightPair": "warn-line"
+      },
+      "ok-ink": {
+        "role": "tertiary",
+        "displayName": "Handover Green Ink",
+        "canonical": "#1f5a3a",
+        "tonalRamp": [
+          "#001004",
+          "#092d1a",
+          "#214c33",
+          "#396e4f",
+          "#5b906f",
+          "#84b294",
+          "#aed4bb",
+          "#d8f8e3"
+        ],
+        "mode": "light",
+        "darkPair": "ok-ink-dark"
+      },
+      "ok-ink-dark": {
+        "role": "tertiary",
+        "displayName": "Handover Green Ink (dark)",
+        "canonical": "#a9e3b6",
+        "tonalRamp": [
+          "#001003",
+          "#0b2d16",
+          "#234c2f",
+          "#3c6e4a",
+          "#5d906a",
+          "#86b28f",
+          "#afd4b7",
+          "#d9f8df"
+        ],
+        "mode": "dark",
+        "lightPair": "ok-ink"
+      },
+      "ok-bg": {
+        "role": "tertiary",
+        "displayName": "Handover Green Wash",
+        "canonical": "#dcefdc",
+        "tonalRamp": [
+          "#070d07",
+          "#1f281f",
+          "#3a463a",
+          "#576657",
+          "#778778",
+          "#9baa9b",
+          "#c1cdc1",
+          "#e8f2e8"
+        ],
+        "mode": "light",
+        "darkPair": "ok-bg-dark"
+      },
+      "ok-bg-dark": {
+        "role": "tertiary",
+        "displayName": "Handover Green Wash (dark)",
+        "canonical": "#183524",
+        "tonalRamp": [
+          "#030e07",
+          "#182a1f",
+          "#31483a",
+          "#4d6957",
+          "#6d8b78",
+          "#93ad9b",
+          "#bad0c1",
+          "#e2f4e8"
+        ],
+        "mode": "dark",
+        "lightPair": "ok-bg"
+      },
+      "map-land": {
+        "role": "neutral",
+        "displayName": "Map Land",
+        "canonical": "#e6f0df",
+        "tonalRamp": [
+          "#090c07",
+          "#22271f",
+          "#3e443a",
+          "#5c6457",
+          "#7d8577",
+          "#a0a89b",
+          "#c5ccc1",
+          "#ebf0e7"
+        ],
+        "mode": "light",
+        "darkPair": "map-land-dark"
+      },
+      "map-land-dark": {
+        "role": "neutral",
+        "displayName": "Map Land (dark)",
+        "canonical": "#17271d",
+        "tonalRamp": [
+          "#060d09",
+          "#1e2821",
+          "#38463d",
+          "#55665b",
+          "#76877c",
+          "#9aaa9f",
+          "#c0cdc4",
+          "#e7f2ea"
+        ],
+        "mode": "dark",
+        "lightPair": "map-land"
+      },
+      "map-road": {
+        "role": "neutral",
+        "displayName": "Map Road",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ],
+        "mode": "light",
+        "darkPair": "map-road-dark"
+      },
+      "map-road-dark": {
+        "role": "neutral",
+        "displayName": "Map Road (dark)",
+        "canonical": "#2a3d31",
+        "tonalRamp": [
+          "#060d08",
+          "#1d2821",
+          "#37463c",
+          "#54675a",
+          "#74887b",
+          "#99aa9f",
+          "#bfcec3",
+          "#e6f2ea"
+        ],
+        "mode": "dark",
+        "lightPair": "map-road"
+      },
+      "map-park": {
+        "role": "neutral",
+        "displayName": "Map Park",
+        "canonical": "#cfe6cf",
+        "tonalRamp": [
+          "#060d06",
+          "#1d291d",
+          "#384738",
+          "#546755",
+          "#758975",
+          "#99ab99",
+          "#bfcebf",
+          "#e6f2e6"
+        ],
+        "mode": "light",
+        "darkPair": "map-park-dark"
+      },
+      "map-park-dark": {
+        "role": "neutral",
+        "displayName": "Map Park (dark)",
+        "canonical": "#1d3426",
+        "tonalRamp": [
+          "#050e08",
+          "#1b2920",
+          "#35473b",
+          "#516859",
+          "#71897a",
+          "#96ab9d",
+          "#bccec2",
+          "#e4f3e9"
+        ],
+        "mode": "dark",
+        "lightPair": "map-park"
+      },
+      "map-area": {
+        "role": "neutral",
+        "displayName": "Seller Area Fill",
+        "canonical": "rgba(23,60,43,.10)",
+        "tonalRamp": [
+          "#020f08",
+          "#142a20",
+          "#2d493b",
+          "#486a58",
+          "#688c79",
+          "#8fae9d",
+          "#b6d1c2",
+          "#dff5e9"
+        ],
+        "mode": "light",
+        "darkPair": "map-area-dark"
+      },
+      "map-area-dark": {
+        "role": "neutral",
+        "displayName": "Seller Area Fill (dark)",
+        "canonical": "rgba(204,251,94,.12)",
+        "tonalRamp": [
+          "#040f00",
+          "#192d00",
+          "#324d00",
+          "#4d6f00",
+          "#6c9200",
+          "#91b43d",
+          "#b8d77a",
+          "#e0fbb1"
+        ],
+        "mode": "dark",
+        "lightPair": "map-area"
+      },
+      "you": {
+        "role": "tertiary",
+        "displayName": "Your Position Blue",
+        "canonical": "#2f6fe0",
+        "tonalRamp": [
+          "#000233",
+          "#001d5f",
+          "#0a3b8e",
+          "#205ac1",
+          "#427ee8",
+          "#6ea4ff",
+          "#9bcaff",
+          "#caf0ff"
+        ],
+        "mode": "light",
+        "darkPair": "you-dark"
+      },
+      "you-dark": {
+        "role": "tertiary",
+        "displayName": "Your Position Blue (dark)",
+        "canonical": "#6ea2ff",
+        "tonalRamp": [
+          "#00062b",
+          "#062153",
+          "#1b3e7f",
+          "#325eae",
+          "#5280d4",
+          "#7ba5ef",
+          "#a6caff",
+          "#d2f0ff"
+        ],
+        "mode": "dark",
+        "lightPair": "you"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Tab-root screen titles."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Item name on the detail screen."
+      },
+      "headline-person": {
+        "displayName": "Headline Person",
+        "purpose": "The member's own name on Akun."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Ticket segment heads."
+      },
+      "title-section": {
+        "displayName": "Title Section",
+        "purpose": "In-screen section heads."
+      },
+      "title-seller": {
+        "displayName": "Title Seller",
+        "purpose": "Seller public name at the head of each lapak row."
+      },
+      "nav-title": {
+        "displayName": "Nav Title",
+        "purpose": "Pushed-screen nav titles and compact names (Garamond drops to this below 21px)."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Primary and secondary actions (iOS)."
+      },
+      "button-android": {
+        "displayName": "Button Android",
+        "purpose": "Primary and secondary actions on Android."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text, facts, bubbles, list rows."
+      },
+      "label-chip": {
+        "displayName": "Label Chip",
+        "purpose": "Category chips, quick replies, seller marker initials, warning text button."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Trust counts, helper notes, notices."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Map legend, timestamps, small tags."
+      },
+      "tab-label": {
+        "displayName": "Tab Label",
+        "purpose": "Tab bar labels (Android 12px)."
+      },
+      "mono-meter": {
+        "displayName": "Mono Meter",
+        "purpose": "Slot count on the slot meter."
+      },
+      "mono-countdown": {
+        "displayName": "Mono Countdown",
+        "purpose": "Checkout hold clock."
+      },
+      "mono-price": {
+        "displayName": "Mono Price",
+        "purpose": "Every rupiah amount, deadlines, handover time windows."
+      },
+      "mono-tag-large": {
+        "displayName": "Mono Tag Large",
+        "purpose": "Price tag on the detail photo."
+      },
+      "mono-tag": {
+        "displayName": "Mono Tag",
+        "purpose": "Price tag on rails and the band chip."
+      }
+    },
+    "shadows": [
+      {
+        "name": "map-control",
+        "value": "0 2px 8px rgba(23,60,43,.18)",
+        "purpose": "Round refresh button over the map (location pill .16, legend .14)."
+      },
+      {
+        "name": "seller-marker",
+        "value": "0 3px 8px rgba(23,60,43,.28)",
+        "purpose": "Forest initials marker at a coarse seller area."
+      },
+      {
+        "name": "hanging-tag",
+        "value": "drop-shadow(0 2px 3px rgba(23,60,43,.22))",
+        "purpose": "Price tag lifted off the photo bed (CSS filter, follows the tag silhouette)."
+      },
+      {
+        "name": "fab",
+        "value": "0 8px 18px -4px rgba(23,60,43,.4)",
+        "purpose": "Add-item FAB on Lapak saya."
+      },
+      {
+        "name": "dark-float",
+        "value": "0 3px 8px rgba(0,0,0,.5)",
+        "purpose": "Map controls and seller markers in dark mode."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-arrive",
+        "value": "cubic-bezier(.16,1,.3,1)",
+        "purpose": "Easing for the one arrival animation."
+      },
+      {
+        "name": "lit",
+        "value": "1.8s ease-arrive, once: background lime to lime-soft",
+        "purpose": "The schedule-changed notice in the ticket arrives lit, then settles. Only when reduced motion is not requested."
+      }
+    ],
+    "platforms": [
+      {
+        "name": "ios",
+        "value": "SF Pro Text UI face; 84px surface tab bar; centred 17px nav title; 44px chips",
+        "purpose": "iOS variant of the same tokens."
+      },
+      {
+        "name": "android",
+        "value": "Roboto UI face; 88px bed-alt navigation bar with 64x32 lime indicator; 40px chips at 10px radius; 16px map radius; 500-weight buttons",
+        "purpose": "Android (Material 3) variant of the same tokens."
+      }
+    ],
+    "mapStyle": {
+      "light": {
+        "land": "#e6f0df",
+        "road": "#ffffff",
+        "park": "#cfe6cf",
+        "area": "rgba(23,60,43,.10)",
+        "areaRing": "rgba(23,60,43,.3)",
+        "you": "#2f6fe0"
+      },
+      "dark": {
+        "land": "#17271d",
+        "road": "#2a3d31",
+        "park": "#1d3426",
+        "area": "rgba(204,251,94,.12)",
+        "areaRing": "rgba(204,251,94,.28)",
+        "you": "#6ea2ff"
+      },
+      "notes": "Apply to the OpenFreeMap street style in MapLibre React Native instead of default OSM colours. Water, building and label colours are not yet designed (open item)."
+    },
+    "nativeTranslation": [
+      "Sizes are px in the prototype; use the same numbers as dp in React Native and keep allowFontScaling on.",
+      "Light and dark: tokens ending in -dark are the dark-mode value of the same name; lime, on-lime and sketch-ink have one value for both.",
+      "Price tag silhouette: draw with react-native-svg (no clip-path in RN); rotate the container -4deg.",
+      "Sketch illustrations: the assets are pre-coloured (espresso #31130d strokes, near-cream fill, alpha kept; see design/assets/PROVENANCE.md). Render them as plain images with no tintColor or filter, in both themes.",
+      "Shadows: map each to iOS shadowColor/Offset/Opacity/Radius and an Android elevation of similar weight.",
+      "UI face: System on iOS (SF Pro), Roboto on Android; load EB Garamond 500/600 and JetBrains Mono 500/600 with expo-font."
+    ],
+    "openItems": [
+      "Real item photographs pending from the owner; sketches are stand-ins.",
+      "Fee percentage, slot price and tier thresholds shown in the prototype are fictional examples.",
+      "Map water, building and label colours are not designed yet.",
+      "Dark mode is verified on Beranda only.",
+      "Creative North Star name not yet confirmed by the owner."
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action per screen, pinned in the bottom action bar. Lime with forest text in dark mode.",
+      "html": "<button class=\"ds-btn-primary\">Bayar Rp454.500</button>",
+      "css": ".ds-btn-primary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;width:100%;padding:0 18px;border:0;border-radius:27px;background:#173c2b;color:#f4fbef;font:600 17px/1.2 -apple-system,'SF Pro Text',Roboto,system-ui,sans-serif;cursor:pointer;transition:transform .15s cubic-bezier(.16,1,.3,1)}.ds-btn-primary:active{transform:scale(.98)}.ds-btn-primary:focus-visible{outline:3px solid #173c2b;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary and Waiting Buttons",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined secondary beside a primary that is waiting (dashed cream) until its condition is met.",
+      "html": "<div class=\"ds-row\"><button class=\"ds-btn-secondary\">Chat</button><button class=\"ds-btn-waiting\">Saya sudah sampai</button></div>",
+      "css": ".ds-row{display:flex;gap:10px}.ds-btn-secondary,.ds-btn-waiting{min-height:54px;padding:0 18px;border-radius:27px;font:600 17px/1.2 -apple-system,'SF Pro Text',Roboto,system-ui,sans-serif;cursor:pointer}.ds-btn-secondary{background:transparent;color:#17251e;border:1px solid rgba(23,60,43,.3)}.ds-btn-waiting{flex:1;background:#f7f1e5;color:#42554b;border:1px dashed rgba(23,60,43,.3)}.ds-btn-secondary:active{background:rgba(23,60,43,.06)}.ds-btn-secondary:focus-visible,.ds-btn-waiting:focus-visible{outline:3px solid #173c2b;outline-offset:2px}"
+    },
+    {
+      "name": "Category Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "44px pill filters; selected is forest (lime in dark).",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip-on\">Semua</button><button class=\"ds-chip\">Pakaian</button><button class=\"ds-chip\">Buku</button></div>",
+      "css": ".ds-chips{display:flex;gap:8px}.ds-chip{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(23,60,43,.3);background:#fbfef8;color:#17251e;font:500 15px/1.2 -apple-system,'SF Pro Text',Roboto,system-ui,sans-serif;cursor:pointer}.ds-chip-on{background:#173c2b;color:#f4fbef;border-color:#173c2b}.ds-chip:active{background:#e4f9b0}.ds-chip:focus-visible{outline:3px solid #173c2b;outline-offset:2px}"
+    },
+    {
+      "name": "Band Chip",
+      "kind": "chip",
+      "refersTo": "band-chip",
+      "description": "The only way distance is shown: a mono Distance Band on lime. Never an exact distance.",
+      "html": "<span class=\"ds-band\">&lt; 1 km</span> <span class=\"ds-band\">1–3 km</span>",
+      "css": ".ds-band{display:inline-block;font:600 13px/1 'JetBrains Mono',ui-monospace,Menlo,monospace;background:#ccfb5e;color:#173c2b;padding:7px 9px;border-radius:8px;white-space:nowrap}"
+    },
+    {
+      "name": "Hanging Price Tag on Photo Bed",
+      "kind": "custom",
+      "refersTo": "price-tag",
+      "description": "Signature. A tilted, punched thrift tag with a mono price hangs on every item photo; the cream bed stays cream in dark mode.",
+      "html": "<div class=\"ds-bed\"><i class=\"ds-string\"></i><span class=\"ds-tag\">Rp120rb</span></div>",
+      "css": ".ds-bed{position:relative;width:132px;height:132px;border-radius:16px;background:#f7f1e5;overflow:hidden}.ds-tag{position:absolute;left:10px;bottom:12px;display:inline-flex;align-items:center;height:28px;padding:0 11px 0 20px;background:#fbfef8;color:#17251e;font:600 13px/1 'JetBrains Mono',ui-monospace,Menlo,monospace;clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%);transform:rotate(-4deg);transform-origin:0 50%;filter:drop-shadow(0 2px 3px rgba(23,60,43,.22))}.ds-tag::before{content:'';position:absolute;left:9px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#f7f1e5;box-shadow:inset 0 0 0 1.5px rgba(23,60,43,.3)}.ds-string{position:absolute;left:4px;bottom:31px;width:30px;height:22px;border-left:1.5px solid #31130d;border-top:1.5px solid #31130d;border-radius:14px 0 0 0;opacity:.55;transform:rotate(-12deg)}"
+    },
+    {
+      "name": "Segmented Ticket",
+      "kind": "card",
+      "refersTo": "ticket",
+      "description": "Signature. One transaction as a ticket cut by dashed perforations with canvas-filled side notches.",
+      "html": "<div class=\"ds-ticket\"><div class=\"ds-seg\"><h4>Siap serah terima</h4><div class=\"ds-due\">Sisa 2 hari 21 jam</div></div><div class=\"ds-seg\"><div>Taman Rawamangun, gerbang utara</div><div class=\"ds-k\">Sabtu 30 Nov, <span class=\"ds-mono\">16.00–16.30</span></div></div><div class=\"ds-seg ds-total\"><span>Kamera saku film</span><span class=\"ds-mono\">Rp454.500</span></div></div>",
+      "css": ".ds-ticket{width:340px;border-radius:22px;background:#fbfef8;border:1px solid rgba(23,60,43,.16);color:#17251e;font:400 16px/1.4 -apple-system,'SF Pro Text',Roboto,system-ui,sans-serif}.ds-seg{position:relative;padding:16px}.ds-seg+.ds-seg{border-top:2px dashed rgba(23,60,43,.3)}.ds-seg+.ds-seg::before,.ds-seg+.ds-seg::after{content:'';position:absolute;top:-12px;width:22px;height:22px;border-radius:11px;background:#f4fbef;border:1px solid rgba(23,60,43,.16)}.ds-seg+.ds-seg::before{left:-12px;clip-path:inset(0 0 0 50%)}.ds-seg+.ds-seg::after{right:-12px;clip-path:inset(0 50% 0 0)}.ds-seg h4{margin:0;font:600 24px/1.1 'EB Garamond',Georgia,serif}.ds-due{margin-top:8px;font:600 18px/1.3 'JetBrains Mono',ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}.ds-k{font-size:14px;color:#42554b}.ds-mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;font-weight:600}.ds-total{display:flex;justify-content:space-between;font-weight:600;font-size:15px}"
+    },
+    {
+      "name": "Slot Meter",
+      "kind": "custom",
+      "refersTo": "slot-meter",
+      "description": "Signature. Forest panel with a mono lime count and five cells; filled cells are lime, empty cells dashed.",
+      "html": "<div class=\"ds-slots\"><div class=\"ds-srow\"><span>Slot barang aktif</span><span class=\"ds-big\">3<small>/5</small></span></div><div class=\"ds-cells\"><i class=\"ds-cell ds-f\"></i><i class=\"ds-cell ds-f\"></i><i class=\"ds-cell ds-f\"></i><i class=\"ds-cell\"></i><i class=\"ds-cell\"></i></div><button class=\"ds-buy\">Beli slot tambahan</button></div>",
+      "css": ".ds-slots{width:340px;padding:16px;border-radius:22px;background:#173c2b;color:#f4fbef;font:600 16px/1.4 -apple-system,'SF Pro Text',Roboto,system-ui,sans-serif}.ds-srow{display:flex;justify-content:space-between;align-items:baseline}.ds-big{font:600 36px/1 'JetBrains Mono',ui-monospace,Menlo,monospace;color:#ccfb5e}.ds-big small{font-size:19px;color:#f4fbef;opacity:.75}.ds-cells{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:14px}.ds-cell{height:40px;border-radius:10px;border:1.5px dashed rgba(244,251,239,.4)}.ds-f{background:#ccfb5e;border:0}.ds-buy{margin-top:12px;min-height:46px;width:100%;border-radius:23px;border:1px solid rgba(244,251,239,.45);background:none;color:#f4fbef;font:600 15px/1 -apple-system,'SF Pro Text',Roboto,system-ui,sans-serif;cursor:pointer}.ds-buy:active{background:rgba(244,251,239,.08)}.ds-buy:focus-visible{outline:3px solid #ccfb5e;outline-offset:2px}"
+    },
+    {
+      "name": "Map with Coarse Seller Markers",
+      "kind": "custom",
+      "refersTo": "area-marker",
+      "description": "Signature privacy device, matching web ADR 0019: forest initials marker with a lime listing-count badge at a stable coarse area inside a dashed ring; overlapping sellers group; the legend is always visible.",
+      "html": "<div class=\"ds-map\"><i class=\"ds-road\"></i><div class=\"ds-area\"><span class=\"ds-cnt\" aria-label=\"Rani W., 4 barang\">RW</span></div><i class=\"ds-you\"></i><span class=\"ds-legend\">Penanda = area lapak, bukan rumah</span></div>",
+      "css": ".ds-map{position:relative;width:340px;height:236px;border-radius:22px;overflow:hidden;background:#e6f0df;font:500 12px/1 -apple-system,'SF Pro Text',Roboto,system-ui,sans-serif;color:#17251e}.ds-map::after{content:'';position:absolute;left:0;right:0;bottom:0;height:40px;background:#cfe6cf}.ds-road{position:absolute;left:-10px;right:-10px;top:70px;height:10px;background:#ffffff;transform:rotate(-3deg)}.ds-area{position:absolute;left:180px;top:40px;width:104px;height:104px;border-radius:50%;background:rgba(23,60,43,.10);border:1.5px dashed rgba(23,60,43,.3);display:grid;place-items:center;z-index:1}.ds-cnt{min-width:44px;height:44px;border-radius:22px;background:#173c2b;color:#ccfb5e;font:600 15px/44px -apple-system,'SF Pro Text',Roboto,system-ui,sans-serif;text-align:center;box-shadow:0 3px 8px rgba(23,60,43,.28)}.ds-you{position:absolute;left:110px;top:118px;width:18px;height:18px;border-radius:9px;background:#2f6fe0;border:3px solid #fff;box-sizing:border-box;z-index:1}.ds-legend{position:absolute;left:10px;bottom:10px;height:32px;display:flex;align-items:center;padding:0 10px;border-radius:16px;background:#fbfef8;box-shadow:0 2px 8px rgba(23,60,43,.14);z-index:2}"
+    },
+    {
+      "name": "Tab Bar (iOS)",
+      "kind": "nav",
+      "refersTo": "tab-bar-ios",
+      "description": "Five sections; active tab in forest (lime in dark). Android uses a bed-alt bar with a lime pill indicator.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab ds-on\" href=\"#\"><svg viewBox=\"0 0 24 24\"><path d=\"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z\"/></svg>Beranda</a><a class=\"ds-tab\" href=\"#\"><svg viewBox=\"0 0 24 24\"><path d=\"M6 7h12l1 14H5z\"/><path d=\"M9 7a3 3 0 0 1 6 0\"/></svg>Pesanan</a><a class=\"ds-tab\" href=\"#\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 5h16v11H9l-5 4z\"/></svg>Chat</a></nav>",
+      "css": ".ds-tabs{display:flex;width:340px;height:64px;padding-top:7px;background:#fbfef8;border-top:1px solid rgba(23,60,43,.16)}.ds-tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font:500 11px/1.2 -apple-system,'SF Pro Text',Roboto,system-ui,sans-serif;color:#42554b;text-decoration:none}.ds-tab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.ds-on{color:#173c2b;font-weight:600}.ds-tab:active{opacity:.7}.ds-tab:focus-visible{outline:3px solid #173c2b;outline-offset:2px}"
+    },
+    {
+      "name": "Warning Text Button",
+      "kind": "button",
+      "refersTo": "text-button-warn",
+      "description": "The always-visible problem path in the ticket action bar, in warning ink.",
+      "html": "<button class=\"ds-textbtn\"><svg viewBox=\"0 0 24 24\"><path d=\"M12 3 2 20h20z\"/><path d=\"M12 10v4M12 17v.5\"/></svg>Ada masalah dengan barang?</button>",
+      "css": ".ds-textbtn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:0;background:none;color:#7a3f0c;font:600 15px/1.2 -apple-system,'SF Pro Text',Roboto,system-ui,sans-serif;cursor:pointer}.ds-textbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.ds-textbtn:active{background:#fbecd6;border-radius:22px}.ds-textbtn:focus-visible{outline:3px solid #173c2b;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Lapak Tetangga",
+    "overview": "The app is a street of neighbours' stalls seen from a phone. Every item belongs to a named, nearby, accountable person: Beranda is a row of lapak (avatar, public name, handover counts, distance band, a rail of items), never an anonymous two-column product grid. The world is the Pond family of the web landing carried into native: a mint canvas, forest shell surfaces for anything that holds money or time, lime for what is live or near, cream photo beds that stay cream in dark mode, and espresso sketch ink. EB Garamond gives screens and people a voice; JetBrains Mono makes money, time, bands and slots read as exact figures; everything else is the platform face (SF Pro on iOS, Roboto on Android) so the app behaves like a good citizen of each OS.\n\nDensity is calm and one-handed: 16px gutters, 44px minimum targets, large body type (16px) for an older, less tech-savvy audience, and one primary action per screen pinned to the bottom bar. Depth is mostly hairlines and tonal surfaces; shadows belong only to things that float over the map or over a photo. Privacy is drawn, not just stated: sellers appear on the real street map as coarse dashed areas with a count, and the legend says so in words.\n\nTwo signatures carry the brand: the **hanging thrift price tag** (punched hole, string, mono price, a slight tilt) on every item photo, and the **segmented ticket** that holds one transaction from payment to both-side confirmation. North Star name is taken from the direction contract's form (\"Lapak tetangga\") and is not yet confirmed by the owner.\n\n**Open items (honest status).** Item photos are espresso-ink sketches from the web landing until the owner supplies real photographs; the photo bed, tag and rail are designed to receive real photos unchanged. Every fee, slot count beyond the Basic 5, tier threshold and price shown in the prototype is a fictional example and must not be read as a product value. The map palette is evidenced for land, road, park, seller area and your position only; water, building and label colours are not yet designed. Dark mode is designed and verified on Beranda only; the dark tokens below are the system, but the other screens in dark are unverified.",
+    "keyCharacteristics": [
+      "Items always hang from a person's lapak; no anonymous product grid.",
+      "Real street map with coarse seller markers (initials + listing count), never at a home.",
+      "Forest surfaces for money and time; lime for what is live or near.",
+      "Garamond for screens and people, mono for figures, platform face for UI.",
+      "Flat by default; shadows only on things floating over the map or a photo.",
+      "Designed light and dark, with Android and iOS variants of the same tokens."
+    ],
+    "rules": [
+      {
+        "name": "The Lime Is Live Rule",
+        "body": "Lime marks only what is live or near: a distance band, a running countdown, a filled slot, a count of nearby lapak, the active tab, the one primary action on dark. On light ground lime appears as a small fill carrying `on-lime` text, or as figures on forest; never as lime text on canvas, and never as a large light-mode panel.",
+        "section": "colors"
+      },
+      {
+        "name": "The Forest Holds Money Rule",
+        "body": "Anything that holds money or a deadline (the 5-minute checkout hold, the slot meter, the primary pay or confirm action) sits on forest. A forest panel is the signal that something is at stake.",
+        "section": "colors"
+      },
+      {
+        "name": "The Photos Stay Cream Rule",
+        "body": "Item photo beds do not follow dark mode into dark green: they stay cream (`photo-dark`, `photo-alt-dark`) so a seller's real photo, and the espresso sketch stand-in, look the same in both themes. Only UI surfaces go dark.",
+        "section": "colors"
+      },
+      {
+        "name": "The Area Not Address Rule",
+        "body": "Sellers follow the web's Seller Discovery Marker (ADR 0019): a forest disc with initials and a lime listing-count badge at a stable coarse area inside a faint dashed ring, never at the Home Anchor. Overlapping sellers merge into one group showing the seller count. The legend \"Penanda = area lapak, bukan rumah\" stays visible.",
+        "section": "colors"
+      },
+      {
+        "name": "The Twenty-One Rule",
+        "body": "EB Garamond is used at 21px and above only. When a screen title or a seller name appears below that (nav bar, seller card on the detail screen, chat header), it switches to the platform face at 600 weight rather than shrinking the serif.",
+        "section": "typography"
+      },
+      {
+        "name": "The Figures Are Mono Rule",
+        "body": "Rupiah amounts, countdowns, deadlines, handover time windows, distance bands and slot counts are JetBrains Mono with tabular numerals. Counts of people and handovers, and the seller-group count, stay in the platform face; the listing-count badge on a seller marker is mono: mono means \"exact amount or time\", not \"any number\".",
+        "section": "typography"
+      },
+      {
+        "name": "The Platform Face Rule",
+        "body": "UI text is the OS face (SF Pro on iOS, Roboto on Android), never the web's Inter. Brand voice comes from Garamond and mono, not from replacing the system font.",
+        "section": "typography"
+      },
+      {
+        "name": "The Float Only Rule",
+        "body": "A shadow means \"this sits on top of something else\". Cards, tickets, lists and panels in the flow are flat with a hairline border.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do show every item inside its seller's lapak row (avatar, public name, handover counts, band chip, rail).",
+      "Do hang a mono price tag on every item photo, on rails and on the detail photo.",
+      "Do show distance only as a lime band chip (`< 1 km`, `1–3 km`, `3–5 km`, `5–10 km`).",
+      "Do draw sellers with the web's initials marker and listing-count badge at a coarse area, group overlapping sellers, and keep the legend visible.",
+      "Do restyle the MapLibre street map with the `map-land`, `map-road`, `map-park` and `map-area` tokens in both light and dark.",
+      "Do put money and deadlines on forest panels and set every figure in JetBrains Mono with tabular numerals.",
+      "Do keep one primary action per screen, pinned to the bottom, with a muted helper line that says when it unlocks or where the money is held.",
+      "Do use the platform face for UI text and switch Garamond to the platform face below 21px.",
+      "Do label example fees, slot prices and tier numbers as examples until the product decides them."
+    ],
+    "donts": [
+      "Don't place a seller marker at the Home Anchor or scatter grouped sellers into invented positions, and don't show an exact distance anywhere.",
+      "Don't lay items out as an anonymous two-column product grid.",
+      "Don't use Inter or any other web font for UI text in the app.",
+      "Don't put lime text on light canvas or use lime as a large light-mode panel.",
+      "Don't add shadows to cards, tickets or lists in the flow.",
+      "Don't ship the default OSM map colours.",
+      "Don't use espresso sketch ink for UI text.",
+      "Don't darken item photo beds into the dark-mode greens; photos sit on cream in both themes."
+    ]
+  }
+}

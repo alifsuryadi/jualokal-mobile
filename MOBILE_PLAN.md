@@ -1,0 +1,181 @@
+# Jualokal Mobile — rencana awal
+
+Status: draf untuk didiskusikan dengan tim (2026-11-28). Belum ada repo, belum ada kode.
+Sumber: `beb3k/jualokal` branch `dev` @ `2ab8ee1`, hasil meeting tim.
+
+---
+
+## 1. Kondisi project website sekarang
+
+**Yang sudah nyata (persisted):**
+- Login/daftar email + Google (Firebase Auth), sign-out, dashboard terproteksi.
+- Profil member `member_profiles` di Firestore + verifikasi identitas **simulasi**.
+- Semua logika berjalan di emulator Firebase (`demo-jualokal`). **Belum ada project Firebase hosted.**
+
+**Yang masih Demo Mode (client-side, data palsu, di browser saja):**
+- Discovery peta (MapLibre + OpenFreeMap), Seller Marker, List View, filter kategori.
+- Listing, Checkout Hold 5 menit, Purchase Snapshot, Escrow simulasi.
+- Penjadwalan handover, Presence Check 100 m, konfirmasi ganda, mismatch, no-show.
+- Buyer Tier, Reliability Strike, Safety Report.
+
+Di `REAL_APP_BUILD.md`, semua fase setelah profil (Seller Activation, listing, discovery, checkout,
+handover, trust) masih **Pending**. Artinya: **app mobile belum punya backend untuk dipakai**,
+kecuali auth + profil.
+
+**Kabar baik:** modul domain `discovery.ts`, `checkout.ts`, `handover.ts`, `trust.ts`, `safety.ts`,
+`map-points.ts` adalah TypeScript murni tanpa import React/DOM. Aturannya bisa dipakai ulang
+di React Native (dan di backend) tanpa ditulis ulang.
+
+**Masalah arsitektur untuk mobile:** logika privileged web ada di TanStack server functions dengan
+cookie httpOnly `__session`. App native tidak cocok memakai pola itu. Perlu satu API bersama
+(rekomendasi: Cloud Functions for Firebase, diverifikasi dengan Firebase ID token) yang dipakai
+web **dan** mobile.
+
+**Identitas visual terbaru (landing "Pond"):** forest `#173c2b`, lime `#ccfb5e`, canvas `#f4fbef`,
+cream `#f7f1e5`, espresso `#31130d`; EB Garamond (display), Inter (teks), JetBrains Mono (angka/label).
+App mobile sebaiknya satu keluarga dengan ini, bukan tema baru.
+
+---
+
+## 2. Hasil meeting vs aturan produk yang sekarang
+
+`docs/PRODUCT.md` dibekukan untuk hackathon. Beberapa poin meeting **bertentangan** dengan ADR,
+jadi tiap perubahan perlu ADR baru (disepakati tim) sebelum dibangun.
+
+| Hasil meeting | Aturan sekarang | Perubahan yang dibutuhkan | Perlu dipastikan |
+|---|---|---|---|
+| Mobile app | ADR 0011: web mobile-first, native ditunda | ADR baru: app native Android/iOS | Android dulu atau keduanya? |
+| Map original | Peta jalan nyata OpenFreeMap + mode Clean/Detailed | ? | **Artinya apa?** Peta asli (Google/OSM) atau peta ilustrasi khas Jualokal? |
+| Fitur chat (quick chat) | ADR 0004 + PRODUCT: **tidak ada chat bebas**, hanya Structured Question | ADR baru: quick chat | Pesan template (tombol cepat) saja, atau ketik bebas + filter nomor HP/link? |
+| Payment gateway | ADR 0006: Payment Partner berlisensi; prototipe simulasi | Integrasi gateway (Midtrans / Xendit) | Sandbox dulu atau uang asli? Siapa pemegang dana (escrow)? |
+| Setelah diajukan maks 3 hari harus selesai | Handover harus mulai ≤ 48 jam setelah bayar | 48 jam → 72 jam (3 hari) | "Diajukan" = setelah bayar, atau setelah checkout dimulai? |
+| Tier: basic, verified, trusted | Buyer Tier: Verified (1), Reliable (3), Trusted (5) pembelian aktif | Ganti nama tier, mungkin berlaku untuk buyer **dan** seller | Syarat naik tier tetap jumlah handover sukses? |
+| Lokasi seller maks 3 km, titik awal pilih sendiri | Seller Convenience Zone 1 km dari Home Anchor (privat) | Zona 1 km → 3 km; seller memilih Home Anchor di peta | 3 km itu zona titik serah, atau jarak penanda di peta? |
+| Buyer lihat maks 10 km dari GPS | Discovery Radius 2 km (batas permanen 10 km, ADR 0008) | Radius 2 km → 10 km | Distance Band baru, mis. `< 1 km`, `1–3 km`, `3–5 km`, `5–10 km` (jarak persis tetap disembunyikan) |
+| Maks 5 produk per seller, naik tier baru bisa lebih | Tidak ada batas listing | Kuota listing per tier seller | Angka per tier? (mis. 5 / 10 / 20) |
+| Website lebih ke thrifting | Barang bekas pribadi, 7 kategori | Positioning & copy | Kategori berubah (fokus fashion) atau hanya branding? |
+| Revenue: fee transaksi + beli slot listing | Transaction Price tanpa fee | Fee transaksi + produk "slot tambahan" | Berapa %? Dibayar buyer atau dipotong dari seller? Harga slot? |
+
+**Batasan privasi yang tetap berlaku (tidak ikut berubah):**
+- Home Anchor seller tidak pernah dikirim ke client mana pun.
+- Buyer hanya melihat Distance Band, bukan jarak persis.
+- Lokasi buyer tidak disimpan sebagai riwayat.
+- Tidak ada pertukaran kontak/alamat/pembayaran di luar app. Jika ada quick chat, ini harus difilter.
+
+---
+
+## 3. Rekomendasi arsitektur
+
+| Bagian | Pilihan | Alasan |
+|---|---|---|
+| App | **Expo (React Native) + TypeScript + expo-router** | Satu kode untuk Android/iOS, build & rilis lewat EAS, modul domain TS bisa dipakai ulang |
+| Peta | `@maplibre/maplibre-react-native` + style OpenFreeMap (sama dengan web) | Konsisten dengan web, tanpa API key. Butuh **dev build** (tidak jalan di Expo Go) |
+| Auth | Firebase Auth (email + Google Sign-In native) | Akun sama dengan website |
+| Data | Firestore, rules tetap "client hanya baca miliknya" | Penulisan privileged lewat backend |
+| Backend bersama | **Cloud Functions for Firebase** (callable + webhook) | Dipakai web dan mobile; verifikasi ID token; webhook payment gateway |
+| Chat | Firestore subcollection per transaksi + listener realtime | Quick chat terikat transaksi, bukan DM bebas |
+| Payment | Midtrans atau Xendit (sandbox dulu) via Functions | Webhook butuh host nyata → perlu project Firebase hosted (plan Blaze) |
+| Notifikasi | Expo Notifications (FCM/APNs) | Chat, jadwal, deadline 3 hari |
+| Lokasi | `expo-location`, hanya saat app dipakai | Sesuai aturan "tidak ada tracking terus-menerus" |
+| Kode bersama | Folder `domain/` (salin dulu dari web, nanti jadi paket bersama) | Aturan tier, band, deadline tetap satu sumber |
+
+**Konsekuensi penting:** backend bersama ini bukan pekerjaan mobile saja. Perlu disepakati siapa
+yang membangun Cloud Functions (kamu, teman web, atau bersama) karena website juga harus pindah
+dari server functions ke API ini.
+
+---
+
+## 4. Layar app (MVP)
+
+**Masuk**
+1. Onboarding singkat (3 langkah: apa Jualokal, privasi lokasi, cara serah terima)
+2. Daftar / Masuk (email, Google)
+3. Verifikasi identitas (simulasi dulu) → nama publik
+4. Izin lokasi (penjelasan sebelum dialog sistem)
+
+**Beli**
+5. Beranda peta: radius 10 km, penanda seller, filter kategori, toggle Peta/Daftar
+6. Daftar listing (urut Distance Band, lalu terbaru)
+7. Preview seller (bottom sheet)
+8. Detail listing: foto ≥3, kondisi, cacat, ukuran, Trust Summary seller
+9. Checkout: hold 5 menit, ringkasan harga + fee, bayar (gateway)
+
+**Transaksi**
+10. Daftar pesanan (aktif / selesai)
+11. Detail transaksi: timeline, sisa waktu 3 hari, quick chat
+12. Penjadwalan: seller usul titik + waktu, buyer terima/minta ubah
+13. Serah terima: presence check 100 m, cek barang vs snapshot, konfirmasi / klaim mismatch
+
+**Jual**
+14. Aktivasi seller: pilih titik awal di peta (privat), rekening payout, setuju aturan
+15. Buat listing (kamera/galeri ≥3 foto, kategori, kondisi, harga)
+16. Kelola listing: kuota "3 dari 5 slot terpakai", beli slot tambahan
+17. Pesanan masuk (sisi seller)
+
+**Akun**
+18. Profil, tier & progres (basic → verified → trusted), strike
+19. Laporan keamanan, bantuan, pengaturan bahasa (ID/EN)
+
+---
+
+## 5. Tahapan kerja
+
+| Fase | Isi | Hasil |
+|---|---|---|
+| 0. Keputusan | Jawab pertanyaan di bagian 7, tulis ADR baru di repo web bersama tim | Aturan baru disepakati |
+| 1. Desain ✅ | Arah visual + prototipe layar kunci (skill frontend-design), audit UX (impeccable finish review, 3 putaran, verdict ship) | `design/prototype.html` + `DESIGN.md` + `.impeccable/design.json` |
+| 2. Fondasi | Repo baru, Expo + router, tema/token, emulator via IP LAN, CI ringan | App kosong jalan di HP |
+| 3. Akun | Auth, onboarding, verifikasi simulasi, izin lokasi | Bisa masuk dengan akun yang sama dengan web |
+| 4. Backend bersama | Cloud Functions: aktivasi seller, listing, discovery 10 km aman privasi | API dipakai mobile (dan web) |
+| 5. Beli | Peta, daftar, detail, preview seller | Discovery nyata di HP |
+| 6. Jual | Aktivasi seller, buat/kelola listing, kuota 5 slot | Seller bisa posting dari HP |
+| 7. Bayar | Checkout hold, gateway sandbox, webhook, fee | Transaksi sandbox end-to-end |
+| 8. Transaksi | Quick chat, jadwal, deadline 3 hari, presence check, konfirmasi | Alur sukses + mismatch |
+| 9. Tier & revenue | Tier basic/verified/trusted, beli slot | Aturan bisnis aktif |
+| 10. Rilis | Polish, impeccable `audit`, EAS build internal (Play Console internal testing) | APK/AAB uji |
+
+---
+
+## 6. Pendekatan desain (anti-slop)
+
+- **Arah:** turunan dari landing "Pond": forest + lime + cream, serif EB Garamond untuk judul,
+  angka (harga, jarak band, countdown) memakai mono. Hindari pola template: gradien ungu, kartu
+  identik bertumpuk, ikon di lingkaran, glassmorphism tanpa alasan.
+- **Karakter thrifting:** foto barang jadi pusat, label kondisi seperti tag harga toko loak,
+  timeline transaksi seperti struk.
+- **Alur kerja:**
+  1. Skill `frontend-design` untuk arah visual dan prototipe layar kunci sebagai HTML berbingkai HP.
+  2. Impeccable: `npx impeccable detect` (detektor slop, **khusus web**) dijalankan di prototipe HTML.
+     Lalu `/impeccable critique` dan `/impeccable audit`.
+  3. Setelah implementasi React Native, set `## Platform: adaptive` di `PRODUCT.md` repo mobile,
+     supaya `critique`/`audit` versi native (Material 3 / HIG) bisa dipakai.
+- **Catatan impeccable:** instalasi (`npx impeccable install`) menjalankan kode pihak ketiga,
+  memasang hook Claude Code, dan punya telemetri (bisa dimatikan dengan `DO_NOT_TRACK=1`).
+  Hanya dipasang setelah kamu setuju.
+
+---
+
+## 7. Keputusan
+
+**Sudah diputuskan (2026-11-28):**
+- Stack: **Expo React Native**.
+- Backend bersama (Cloud Functions): **dibangun pemilik app mobile sendiri**. Website menyusul
+  memakai API yang sama, dikoordinasikan dengan teman web.
+- "Map original" = **peta jalan asli** (MapLibre + OpenFreeMap seperti web, atau Google Maps).
+- Quick chat = **template pesan cepat + ketik bebas**, dengan filter nomor HP, link, alamat, dan
+  rekening. Chat terikat transaksi, bukan DM bebas.
+
+**Masih terbuka:**
+1. Android dulu atau Android + iOS? Sudah ada project Firebase hosted?
+2. **Payment:** sandbox atau uang asli? Gateway apa? Berapa fee transaksi, dan siapa yang membayar?
+3. **Tier & slot:** syarat naik tier, kuota listing per tier, harga slot tambahan.
+4. **3 hari:** dihitung dari kapan?
+5. **Deadline & lingkup:** kapan app harus bisa didemokan, fitur mana yang wajib di versi pertama?
+
+---
+
+## 8. Aturan repo
+
+- Branch per fitur dari `dev` (`feat/…`, `fix/…`, `chore/…`), conventional commits.
+- Commit hanya atas nama pemilik repo. **Tanpa trailer Co-Authored-By atau atribusi Claude.**
+- Commit/push hanya setelah lulus uji di HP atau diminta.

@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jualokal Mobile Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600&family=JetBrains+Mono:wght@500;600&family=Roboto:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#f4fbef; --surface:#fbfef8; --shell:#173c2b; --shell-2:#29523f; --on-shell:#f4fbef;
+  --lime:#ccfb5e; --lime-soft:#e4f9b0; --lime-line:#b6e34a; --bed:#f7f1e5; --bed-2:#ece6d6; --photo:#f7f1e5; --photo-2:#ece6d6; --ink:#17251e; --muted:#42554b;
+  --line:rgba(23,60,43,.16); --line-strong:rgba(23,60,43,.3); --sketch-ink:#31130d; --focus:#173c2b;
+  --ink-filter:none;
+  --warn-ink:#7a3f0c; --warn-bg:#fbecd6; --warn-line:#efc993; --ok-ink:#1f5a3a; --ok-bg:#dcefdc;
+  --map-land:#e6f0df; --map-road:#ffffff; --map-park:#cfe6cf; --map-area:rgba(23,60,43,.10); --you:#2f6fe0;
+  --ui:-apple-system,"SF Pro Text",system-ui,sans-serif;
+  --serif:"EB Garamond",Georgia,serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --page:#e9efe4;
+}
+.dark{
+  --canvas:#0e1912; --surface:#15241b; --shell:#1d3326; --shell-2:#2a4636; --on-shell:#e8f2e1;
+  --lime-soft:#2a3d1a; --lime-line:#4f6b22; --bed:#22291f; --bed-2:#1b2a20; --photo:#e4dccb; --photo-2:#d8d0bd; --ink:#e8f2e1; --muted:#b0c3b5;
+  --line:rgba(204,251,94,.14); --line-strong:rgba(204,251,94,.28); --sketch-ink:#31130d; --focus:#ccfb5e;
+  --map-land:#17271d; --map-road:#2a3d31; --map-park:#1d3426; --map-area:rgba(204,251,94,.12); --you:#6ea2ff;
+  --warn-ink:#f2c48a; --warn-bg:#3a2a16; --warn-line:#6b4a1e; --ok-ink:#a9e3b6; --ok-bg:#183524;
+}
+.dark .mk,.dark .round,.dark .locpill,.dark .legend,.dark .tag{box-shadow:0 3px 8px rgba(0,0,0,.5);filter:none}
+.android{--ui:Roboto,"Roboto Flex",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--page);color:#17251e}
+body{font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding:48px 16px 80px}
+::selection{background:#ccfb5e;color:#173c2b}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit;cursor:pointer}
+.intro{max-width:1240px;margin:0 auto 40px}
+.intro h1{font:600 clamp(34px,5vw,52px)/1.02 var(--serif);color:#173c2b;letter-spacing:-.01em;max-width:16ch}
+.intro p{margin-top:14px;max-width:64ch;font-size:16px;line-height:1.55;color:#42554b}
+.gallery{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(390px,1fr));gap:56px 32px;justify-items:center}
+figure{width:390px}
+figcaption{margin-top:16px;padding:0 6px}
+figcaption strong{display:block;font:600 22px/1.15 var(--serif);color:#173c2b}
+figcaption span{display:block;margin-top:4px;font-size:15px;line-height:1.5;color:#42554b;max-width:46ch}
+
+.phone{position:relative;width:390px;height:844px;border-radius:46px;overflow:hidden;background:var(--canvas);color:var(--ink);font-family:var(--ui);font-size:16px;line-height:1.4;
+  box-shadow:0 0 0 10px #10170f,0 0 0 11px #2c3a2f,0 30px 60px -20px rgba(16,28,20,.45)}
+.android.phone{border-radius:38px}
+.scroll{position:absolute;inset:0 0 84px 0;overflow-y:auto;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.sb{height:50px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 30px 8px;font-size:15px;font-weight:600}
+.android .sb{height:36px;align-items:center;padding:0 22px;font-size:14px;font-weight:500}
+.island{position:absolute;top:11px;left:50%;width:120px;height:34px;margin-left:-60px;border-radius:20px;background:#000;z-index:5}
+.punch{position:absolute;top:10px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#000;z-index:5}
+.ico{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ico.sm{width:18px;height:18px}
+.round{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;border:0;background:var(--surface);color:var(--ink);box-shadow:0 2px 8px rgba(23,60,43,.18)}
+
+.ios-nav{display:flex;align-items:center;height:48px;padding:0 8px;position:relative}
+.bk{display:flex;align-items:center;gap:2px;min-height:44px;padding:0 6px 0 0;border:0;background:none;color:var(--shell);font-size:17px}
+.dark .bk{color:var(--lime)}
+.ios-nav h3{position:absolute;left:0;right:0;text-align:center;font-size:17px;font-weight:600;pointer-events:none}
+.tr{margin-left:auto;min-height:44px;padding:0 8px;border:0;background:none;color:var(--shell);font-size:16px;display:flex;align-items:center;gap:6px}
+
+.tabs{position:absolute;left:0;right:0;bottom:0;height:84px;background:var(--surface);border-top:1px solid var(--line);display:flex;padding:7px 4px 0}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:500;color:var(--muted);min-height:48px;position:relative}
+.tab.on{color:var(--shell);font-weight:600}
+.dark .tab.on{color:var(--lime)}
+.tab .pip{position:absolute;top:-3px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:#c2410c;color:#fff;font-size:11px;font-weight:600;line-height:18px;text-align:center;padding:0 5px}
+.home-ind{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:var(--ink);opacity:.85}
+.android .tabs{height:88px;padding:12px 0 0;border-top:0;background:var(--bed-2)}
+.android .tab{gap:4px;font-size:12px}
+.android .tab.on{color:var(--ink)}
+.android .ind{width:64px;height:32px;border-radius:16px;display:grid;place-items:center}
+.android .tab.on .ind{background:var(--lime)}
+.android .tab.on .ind .ico{color:#173c2b}
+.android .tab .pip{top:-2px;left:calc(50% + 8px)}
+.android .home-ind{width:108px;height:4px;margin-left:-54px;bottom:6px;opacity:.6}
+
+.title{font:600 32px/1.05 var(--serif);color:var(--shell);letter-spacing:-.005em}
+.dark .title{color:var(--on-shell)}
+.sub{font-size:14px;color:var(--muted)}
+.chip{flex:none;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line-strong);display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:500;background:var(--surface);color:var(--ink)}
+.chip.on{background:var(--shell);color:var(--on-shell);border-color:var(--shell)}
+.dark .chip.on{background:var(--lime);color:#173c2b;border-color:var(--lime)}
+.android .chip{border-radius:10px;min-height:40px}
+.band{flex:none;font:600 13px/1 var(--mono);background:var(--lime);color:#173c2b;padding:7px 9px;border-radius:8px;white-space:nowrap}
+.money{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
+.av{flex:none;width:48px;height:48px;border-radius:24px;background:var(--bed);color:var(--ink);font-size:16px;font-weight:600;display:grid;place-items:center;border:1px solid var(--line)}
+.primary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:27px;background:var(--shell);color:var(--on-shell);font-size:17px;font-weight:600;border:0;width:100%;padding:0 18px}
+.dark .primary{background:var(--lime);color:#173c2b}
+.primary.off{background:var(--bed);color:var(--muted);border:1px dashed var(--line-strong)}
+.secondary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border-radius:27px;background:transparent;color:var(--ink);font-size:17px;font-weight:600;border:1px solid var(--line-strong);width:100%;padding:0 18px}
+.android .primary,.android .secondary{font-size:16px;font-weight:500}
+.note{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45;color:var(--muted)}
+.sample{font-size:12px;color:var(--warn-ink);background:var(--warn-bg);padding:2px 7px;border-radius:6px;margin-left:6px;font-weight:600;white-space:nowrap}
+
+.bed{position:relative;border-radius:16px;background:var(--photo);overflow:hidden}
+.bed.alt{background:var(--photo-2)}
+.ink{position:absolute;inset:7%;background:var(--img) center/contain no-repeat;filter:var(--ink-filter)}
+.s-dress{--img:url(assets/sketch-dress.webp)} .s-camera{--img:url(assets/sketch-camera.webp)} .s-cap{--img:url(assets/sketch-cap.webp)}
+.s-bag{--img:url(assets/sketch-handbag.webp)} .s-shoe{--img:url(assets/sketch-sneakers.webp)} .s-books{--img:url(assets/sketch-books-lamp.webp)}
+
+.tag{position:absolute;left:10px;bottom:12px;display:inline-flex;align-items:center;height:28px;padding:0 11px 0 20px;background:var(--surface);color:var(--ink);
+  font:600 13px/1 var(--mono);clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%);transform:rotate(-4deg);transform-origin:0 50%;filter:drop-shadow(0 2px 3px rgba(23,60,43,.22))}
+.tag::before{content:"";position:absolute;left:9px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--photo);box-shadow:inset 0 0 0 1.5px var(--line-strong)}
+.string{position:absolute;left:4px;bottom:31px;width:30px;height:22px;border-left:1.5px solid var(--sketch-ink);border-top:1.5px solid var(--sketch-ink);border-radius:14px 0 0 0;opacity:.55;transform:rotate(-12deg)}
+.tag.big{height:38px;font-size:18px;padding:0 16px 0 26px;left:18px;bottom:20px;clip-path:polygon(12px 0,100% 0,100% 100%,12px 100%,0 50%)}
+.tag.big::before{left:12px;width:8px;height:8px;margin-top:-4px}
+.string.big{left:10px;bottom:46px;width:40px;height:30px}
+
+.map{position:relative;overflow:hidden;background:var(--map-land)}
+.map svg.streets{position:absolute;inset:0;width:100%;height:100%}
+.area{position:absolute;border-radius:50%;background:var(--map-area);border:1.5px dashed var(--line-strong);display:grid;place-items:center}
+.mk{position:relative;min-width:46px;height:46px;border-radius:23px;padding:0 8px;background:var(--shell);color:var(--lime);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:4px;border:2px solid var(--surface);box-shadow:0 3px 8px rgba(23,60,43,.28)}
+.mk b{position:absolute;top:-7px;right:-9px;min-width:22px;height:22px;border-radius:11px;padding:0 5px;background:var(--lime);color:#173c2b;font:600 12px/18px var(--mono);text-align:center;border:2px solid var(--surface)}
+.mk.grp{padding:0 12px 0 10px;border-radius:23px}
+.mk.grp .ico{width:18px;height:18px}
+.you{position:absolute;width:18px;height:18px;border-radius:9px;background:var(--you);border:3px solid #fff}
+.locpill{position:absolute;left:10px;top:10px;height:36px;display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:18px;background:var(--surface);font-size:13px;font-weight:500;box-shadow:0 2px 8px rgba(23,60,43,.16)}
+.map .round{position:absolute;right:10px;top:6px}
+.legend{position:absolute;left:10px;bottom:10px;display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:16px;background:var(--surface);font-size:12px;font-weight:500;color:var(--ink);box-shadow:0 2px 8px rgba(23,60,43,.14)}
+.attrib{position:absolute;right:8px;top:54px;font-size:11px;color:var(--muted);background:var(--surface);opacity:.9;padding:1px 6px;border-radius:4px}
+
+.hb-head{padding:6px 16px 12px}
+.hb-map{height:236px;margin:0 16px;border-radius:22px}
+.chips{display:flex;gap:8px;padding:16px 16px 4px;overflow-x:auto;scrollbar-width:none}
+.lapak{padding:18px 0 6px 16px}
+.lapak+.lapak{border-top:1px solid var(--line);margin-top:10px}
+.who{display:flex;align-items:center;gap:12px;padding-right:16px;margin-bottom:12px}
+.who .nm{font:600 21px/1.1 var(--serif);color:var(--ink)}
+.trust{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:3px;font-size:14px;color:var(--muted)}
+.trust span{display:inline-flex;align-items:center;gap:4px}
+.who .band{margin-left:auto}
+.rail{display:flex;gap:12px;overflow-x:auto;padding-right:16px;scrollbar-width:none}
+.it{flex:none;width:132px}
+.it .bed{height:132px}
+.it .tt{font-size:15px;line-height:1.3;margin-top:8px;color:var(--ink)}
+.it .cg{font-size:14px;color:var(--muted);margin-top:2px}
+.more{flex:none;width:104px;height:132px;border-radius:16px;border:1px dashed var(--line-strong);display:grid;place-items:center;text-align:center;font-size:14px;color:var(--muted);padding:10px}
+
+.d-photo{height:360px;position:relative}
+.d-photo .bed{position:absolute;inset:0;border-radius:0}
+.d-photo .ink{inset:14%}
+.d-bar{position:absolute;top:54px;left:16px;right:16px;display:flex;justify-content:space-between;z-index:2}
+.android .d-bar{top:44px;left:8px;right:8px}
+.dots{position:absolute;bottom:20px;right:16px;font-size:13px;font-weight:600;background:var(--surface);padding:5px 10px;border-radius:12px;color:var(--ink)}
+.d-body{padding:18px 16px 28px}
+.d-body h2{font:600 30px/1.08 var(--serif);color:var(--ink)}
+.seller{margin-top:14px;display:flex;gap:12px;align-items:center;padding:14px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+.seller b{font-size:16px}
+.grade{display:inline-flex;align-items:center;gap:6px;margin-top:16px;min-height:32px;padding:0 12px;border-radius:16px;background:var(--ok-bg);color:var(--ok-ink);font-size:14px;font-weight:600}
+.facts{margin-top:14px;border-top:1px solid var(--line)}
+.fact{display:grid;grid-template-columns:112px 1fr;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);font-size:16px;line-height:1.45}
+.fact dt{color:var(--muted);font-size:15px}
+.actbar{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 30px;background:var(--surface);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.actbar .row{display:flex;gap:10px}
+.actbar .help{font-size:13px;color:var(--muted);text-align:center}
+.android .actbar{padding-bottom:24px}
+
+.pad{padding:0 16px}
+.sect{font:600 23px/1.15 var(--serif);color:var(--ink);margin:24px 0 10px}
+
+.hold{margin:4px 16px 0;padding:16px;border-radius:20px;background:var(--shell);color:var(--on-shell);display:flex;align-items:center;gap:14px}
+.hold .clock{font:600 32px/1 var(--mono);color:var(--lime);font-variant-numeric:tabular-nums}
+.hold p{font-size:15px;line-height:1.4}
+.mini{display:flex;gap:12px;align-items:center}
+.mini .bed{width:68px;height:68px;flex:none;border-radius:12px}
+.line{display:flex;justify-content:space-between;align-items:center;padding:11px 0;font-size:16px}
+.line.total{border-top:1px solid var(--line-strong);margin-top:4px;padding-top:14px;font-weight:600;font-size:18px}
+.line.total .money{font-size:19px}
+.pay{border:1px solid var(--line);border-radius:18px;background:var(--surface);overflow:hidden}
+.opt{display:flex;align-items:center;gap:12px;min-height:58px;padding:0 14px;font-size:16px}
+.opt+.opt{border-top:1px solid var(--line)}
+.radio{width:24px;height:24px;border-radius:12px;border:2px solid var(--line-strong);margin-left:auto;flex:none}
+.radio.on{border:7px solid var(--shell)}
+.pm{min-width:56px;height:30px;border-radius:7px;background:var(--bed);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--ink);border:1px solid var(--line);padding:0 6px}
+
+.ticket{margin:6px 16px 0;border-radius:22px;background:var(--surface);border:1px solid var(--line)}
+.seg{padding:16px;position:relative}
+.seg+.seg{border-top:2px dashed var(--line-strong)}
+.seg+.seg::before,.seg+.seg::after{content:"";position:absolute;top:-12px;width:22px;height:22px;border-radius:11px;background:var(--canvas);border:1px solid var(--line)}
+.seg+.seg::before{left:-12px;clip-path:inset(0 0 0 50%)}.seg+.seg::after{right:-12px;clip-path:inset(0 50% 0 0)}
+.seg h4{font:600 24px/1.1 var(--serif);color:var(--ink)}
+.due{margin-top:8px;font-size:18px;color:var(--ink)}
+.where{display:grid;grid-template-columns:24px 1fr;gap:4px 10px;font-size:16px;line-height:1.4}
+.where .k{grid-column:2;font-size:14px;color:var(--muted)}
+.changed{margin-top:12px;display:flex;gap:10px;align-items:center;padding:11px 12px;border-radius:14px;background:var(--lime-soft);color:var(--ink);font-size:14px;line-height:1.35;border:1px solid var(--lime-line)}
+.steps{list-style:none;padding:0 16px;margin-top:18px}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:12px;padding-bottom:16px;position:relative;font-size:16px}
+.steps li::before{content:"";position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--line)}
+.steps li:last-child::before{display:none}
+.st{width:28px;height:28px;border-radius:14px;border:2px solid var(--line-strong);display:grid;place-items:center;background:var(--canvas)}
+.st.done{background:var(--shell);border-color:var(--shell);color:var(--lime)}
+.st.now{border:7px solid var(--shell)}
+.steps small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+.textbtn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:0;background:none;color:var(--warn-ink);font-size:15px;font-weight:600}
+.problem{display:flex;align-items:center;gap:12px;min-height:56px;margin:4px 16px 0;padding:0 14px;border-radius:16px;border:1px solid var(--line-strong);font-size:16px;font-weight:500;background:var(--surface)}
+.problem .ico:last-child{margin-left:auto;color:var(--muted)}
+
+.chat-head{display:flex;align-items:center;gap:10px;padding:0 8px 10px;border-bottom:1px solid var(--line)}
+.chat-head .nm{font-weight:600;font-size:17px}
+.ctx{display:flex;gap:10px;align-items:center;margin:12px 16px 0;padding:10px;border-radius:16px;background:var(--surface);border:1px solid var(--line);font-size:14px}
+.ctx .bed{width:46px;height:46px;flex:none;border-radius:10px}
+.msgs{padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.bub{max-width:80%;padding:10px 14px;border-radius:18px;font-size:16px;line-height:1.4}
+.bub.them{background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:6px;align-self:flex-start}
+.bub.me{background:var(--shell);color:var(--on-shell);border-bottom-right-radius:6px;align-self:flex-end}
+.bub time{display:block;font-size:12px;opacity:.75;margin-top:3px}
+.sys{align-self:center;text-align:center;font-size:14px;color:var(--muted);padding:6px 12px;border-radius:12px;background:var(--bed);max-width:92%}
+.held{align-self:stretch;padding:11px 13px;border-radius:16px;background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line);font-size:14px;line-height:1.45;display:flex;gap:9px}
+.composer{position:absolute;left:0;right:0;bottom:0;background:var(--canvas);padding:10px 0 30px;border-top:1px solid var(--line)}
+.quick{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 10px}
+.quick .chip{background:var(--lime-soft);border-color:var(--lime-line);color:var(--ink)}
+.input{display:flex;gap:8px;padding:0 16px}
+.field{flex:1;min-height:50px;border-radius:25px;border:1.5px solid var(--warn-line);background:var(--surface);display:flex;align-items:center;padding:0 16px;font-size:16px;color:var(--ink);white-space:nowrap;overflow:hidden}
+.field mark{background:var(--warn-bg);color:var(--warn-ink);border-radius:4px;padding:0 2px}
+.send{width:50px;height:50px;border-radius:25px;background:var(--shell);color:var(--lime);display:grid;place-items:center;border:0;flex:none}
+
+.slots{margin:6px 16px 0;padding:16px;border-radius:22px;background:var(--shell);color:var(--on-shell)}
+.slots .row{display:flex;justify-content:space-between;align-items:baseline}
+.slots .big{font:600 36px/1 var(--mono);color:var(--lime)}
+.slots .big small{font-size:19px;color:var(--on-shell);opacity:.75}
+.cells{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:14px}
+.cell{height:40px;border-radius:10px;border:1.5px dashed rgba(244,251,239,.4)}
+.cell.f{background:var(--lime);border:0}
+.slots p{font-size:14px;line-height:1.45;margin-top:12px}
+.slots .buy{margin-top:12px;min-height:46px;width:100%;border-radius:23px;border:1px solid rgba(244,251,239,.45);background:none;color:var(--on-shell);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px}
+.mine{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.mine .bed{width:76px;height:76px;flex:none;border-radius:14px}
+.mine .t{font-size:16px;font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:0 10px;border-radius:13px;font-size:13px;font-weight:600;margin-top:6px}
+.pill.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.pill.hold{background:var(--warn-bg);color:var(--warn-ink)}
+.pill.done{background:var(--bed);color:var(--muted)}
+.fab{position:absolute;right:16px;bottom:100px;min-height:56px;padding:0 20px 0 16px;border-radius:18px;border:0;background:var(--lime);color:#173c2b;display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;box-shadow:0 8px 18px -4px rgba(23,60,43,.4)}
+
+.me-card{display:flex;gap:14px;align-items:center;padding:8px 16px 0}
+.me-card .av{width:64px;height:64px;border-radius:32px;font-size:22px}
+.me-card .nm{font:600 28px/1.05 var(--serif)}
+.tierhead{font:600 23px/1.15 var(--serif);margin:26px 16px 10px}
+.ladder{margin:0 16px;border-radius:22px;background:var(--surface);border:1px solid var(--line);overflow:hidden}
+.rung{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start;padding:14px 16px}
+.rung+.rung{border-top:1px solid var(--line)}
+.badge{width:36px;height:36px;border-radius:18px;display:grid;place-items:center}
+.rung.cur{background:var(--lime-soft)}
+.rung.cur .badge{background:var(--shell);color:var(--lime)}
+.rung.next .badge{background:var(--bed);color:var(--ink);border:1.5px solid var(--line-strong)}
+.rung.lock .badge{background:var(--bed);color:var(--muted)}
+.rung b{font-size:17px}
+.you-tag{font-size:12px;font-weight:600;background:var(--shell);color:var(--lime);padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:2px}
+.rung p{font-size:14px;color:var(--muted);margin-top:2px;line-height:1.4}
+.rung .gets{color:var(--ink)}
+.prog{margin-top:8px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;width:66%;background:var(--shell)}
+.list{margin:18px 16px 0;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+.li{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;font-size:16px}
+.li+.li{border-top:1px solid var(--line)}
+.li .ico:last-child{margin-left:auto;color:var(--muted)}
+.li.cta{font-weight:600;color:var(--shell)}
+
+@media (max-width:440px){
+  body{padding:28px 0 60px}
+  .intro{padding:0 16px}
+  .gallery{grid-template-columns:1fr;gap:44px}
+  figure{width:100%;display:flex;flex-direction:column;align-items:center}
+  .phone{zoom:.86}
+  figcaption{width:100%;padding:0 16px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .changed{animation:lit 1.8s cubic-bezier(.16,1,.3,1) 1}
+  @keyframes lit{from{background:var(--lime)}to{background:var(--lime-soft)}}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 7h12l1 14H5z"/><path d="M9 7a3 3 0 0 1 6 0"/></symbol>
+    <symbol id="i-shop" viewBox="0 0 24 24"><path d="M4 9 5.5 4h13L20 9"/><path d="M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9"/><path d="M5 11v9h14v-9"/><path d="M10 20v-5h4v5"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.2-6 8-6s6.8 2 8 6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5"/><path d="M20 3.5v5h-5"/></symbol>
+    <symbol id="i-chevl" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></symbol>
+    <symbol id="i-arrowl" viewBox="0 0 24 24"><path d="M20 12H5"/><path d="m11 6-6 6 6 6"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7 11V6a1.5 1.5 0 0 1 3 0v4"/><path d="M10 10V4.5a1.5 1.5 0 0 1 3 0V10"/><path d="M13 10V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M16 9.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L4 14.5a1.6 1.6 0 0 1 2.6-1.8L7 13"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.3-5 6.5-5s5.7 1.6 6.5 5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 15.3c1.9.6 3 2.2 3.5 4.7"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-5 16-3-7z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></symbol>
+    <symbol id="i-area" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="2"/></symbol>
+  </defs>
+</svg>
+
+<header class="intro">
+  <h1>Jualokal untuk Android dan iPhone</h1>
+  <p>Prototipe layar kunci untuk dibahas tim sebelum dibangun di Expo: tujuh layar iPhone, dua layar Android (Material 3), dan satu mode gelap. Semua nama, barang, harga, biaya, dan angka tier adalah contoh fiktif. Gambar barang memakai sketsa dari landing page sampai foto asli tersedia.</p>
+</header>
+
+<main class="gallery">
+
+<figure>
+<div class="phone" role="img" aria-label="Beranda iPhone">
+  <div class="island"></div>
+  <div class="scroll">
+    <div class="sb"><span>09.41</span><span>5G</span></div>
+    <div class="hb-head"><div class="title">Lapak tetangga</div></div>
+    <div class="map hb-map">
+      <svg class="streets" viewBox="0 0 358 236" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 196c80-18 160 14 358-6v46H0z" fill="var(--map-park)"/>
+        <g stroke="var(--map-road)" fill="none" stroke-linecap="round"><path d="M-10 70c90 10 200-20 380 8" stroke-width="10"/><path d="M58 -10 88 246" stroke-width="10"/><path d="M244 -10c-10 96 20 160 8 256" stroke-width="10"/>
+        <path d="M-10 156 370 138" stroke-width="5"/><path d="M152 -10l18 256" stroke-width="5"/><path d="M302 0l26 236" stroke-width="5"/></g>
+      </svg>
+      <div class="area" style="left:6px;top:60px;width:112px;height:112px"><span class="mk" aria-label="Rani W., 4 barang">RW<b>4</b></span></div>
+      <div class="area" style="left:196px;top:44px;width:104px;height:104px"><span class="mk grp" aria-label="Grup 3 penjual di area ini"><svg class="ico"><use href="#i-people"/></svg>3</span></div>
+      <div class="area" style="left:236px;top:136px;width:96px;height:96px"><span class="mk" aria-label="Bayu P., 1 barang">BP<b>1</b></span></div>
+      <div class="you" style="left:150px;top:118px" aria-label="Posisimu"></div>
+      <div class="locpill"><svg class="ico sm"><use href="#i-pin"/></svg>Rawamangun, 09.40</div>
+      <button class="round" aria-label="Perbarui lokasi"><svg class="ico"><use href="#i-refresh"/></svg></button>
+      <span class="legend"><svg class="ico sm"><use href="#i-area"/></svg>Penanda = area lapak, bukan rumah</span>
+      <span class="attrib">OpenFreeMap © OpenMapTiles © OSM</span>
+    </div>
+    <div class="chips"><span class="chip on">Semua</span><span class="chip">Pakaian</span><span class="chip">Aksesori</span><span class="chip">Buku</span><span class="chip">Elektronik kecil</span></div>
+    <section class="lapak">
+      <div class="who"><div class="av">RW</div><div><div class="nm">Rani W.</div><div class="trust"><span><svg class="ico sm"><use href="#i-hand"/></svg>12 serah terima</span><span><svg class="ico sm"><use href="#i-people"/></svg>9 pembeli</span></div></div><span class="band">&lt; 1 km</span></div>
+      <div class="rail">
+        <div class="it"><div class="bed"><i class="ink s-dress"></i><i class="string"></i><span class="tag">Rp120rb</span></div><div class="tt">Gaun batik midi</div><div class="cg">Seperti baru</div></div>
+        <div class="it"><div class="bed alt"><i class="ink s-camera"></i><i class="string"></i><span class="tag">Rp450rb</span></div><div class="tt">Kamera saku film</div><div class="cg">Baik</div></div>
+        <div class="it"><div class="bed"><i class="ink s-cap"></i><i class="string"></i><span class="tag">Rp35rb</span></div><div class="tt">Topi kanvas</div><div class="cg">Sangat baik</div></div>
+        <div class="more">1 barang lagi di lapak Rani</div>
+      </div>
+    </section>
+    <section class="lapak">
+      <div class="who"><div class="av">DA</div><div><div class="nm">Dimas A.</div><div class="trust"><span><svg class="ico sm"><use href="#i-hand"/></svg>3 serah terima</span><span><svg class="ico sm"><use href="#i-people"/></svg>3 pembeli</span></div></div><span class="band">1–3 km</span></div>
+      <div class="rail">
+        <div class="it"><div class="bed alt"><i class="ink s-shoe"></i><i class="string"></i><span class="tag">Rp180rb</span></div><div class="tt">Sepatu kanvas, 42</div><div class="cg">Baik</div></div>
+        <div class="it"><div class="bed"><i class="ink s-books"></i><i class="string"></i><span class="tag">Rp95rb</span></div><div class="tt">Lampu meja + 3 buku</div><div class="cg">Cukup</div></div>
+      </div>
+    </section>
+  </div>
+  <nav class="tabs" aria-label="Navigasi utama">
+    <span class="tab on"><svg class="ico"><use href="#i-home"/></svg>Beranda</span>
+    <span class="tab"><svg class="ico"><use href="#i-bag"/></svg>Pesanan</span>
+    <span class="tab"><svg class="ico"><use href="#i-shop"/></svg>Lapak saya</span>
+    <span class="tab"><svg class="ico"><use href="#i-chat"/></svg><span class="pip">2</span>Chat</span>
+    <span class="tab"><svg class="ico"><use href="#i-user"/></svg>Akun</span>
+  </nav>
+  <div class="home-ind"></div>
+</div>
+<figcaption><strong>Beranda: lapak tetangga (iPhone)</strong><span>Peta jalan asli dengan penanda penjual seperti di web: inisial dan jumlah barang, diletakkan di area kasar, bukan di rumah. Penjual yang berdekatan digabung menjadi satu grup. Di bawahnya satu baris per penjual, dan jarak hanya tampil sebagai band.</span></figcaption>
+</figure>
+
+<figure>
+<div class="phone android" role="img" aria-label="Beranda Android">
+  <div class="punch"></div>
+  <div class="scroll" style="bottom:88px">
+    <div class="sb"><span>9.41</span><span>5G</span></div>
+    <div class="hb-head" style="padding-top:14px"><div class="title">Lapak tetangga</div></div>
+    <div class="map hb-map" style="border-radius:16px">
+      <svg class="streets" viewBox="0 0 358 236" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 196c80-18 160 14 358-6v46H0z" fill="var(--map-park)"/>
+        <g stroke="var(--map-road)" fill="none" stroke-linecap="round"><path d="M-10 70c90 10 200-20 380 8" stroke-width="10"/><path d="M58 -10 88 246" stroke-width="10"/><path d="M244 -10c-10 96 20 160 8 256" stroke-width="10"/><path d="M-10 156 370 138" stroke-width="5"/><path d="M152 -10l18 256" stroke-width="5"/></g>
+      </svg>
+      <div class="area" style="left:6px;top:60px;width:112px;height:112px"><span class="mk" aria-label="Rani W., 4 barang">RW<b>4</b></span></div>
+      <div class="area" style="left:196px;top:44px;width:104px;height:104px"><span class="mk grp" aria-label="Grup 3 penjual di area ini"><svg class="ico"><use href="#i-people"/></svg>3</span></div>
+      <div class="you" style="left:150px;top:118px" aria-label="Posisimu"></div>
+      <div class="locpill"><svg class="ico sm"><use href="#i-pin"/></svg>Rawamangun, 09.40</div>
+      <button class="round" aria-label="Perbarui lokasi"><svg class="ico"><use href="#i-refresh"/></svg></button>
+      <span class="legend"><svg class="ico sm"><use href="#i-area"/></svg>Penanda = area lapak, bukan rumah</span>
+    </div>
+    <div class="chips"><span class="chip on">Semua</span><span class="chip">Pakaian</span><span class="chip">Buku</span><span class="chip">Elektronik kecil</span></div>
+    <section class="lapak">
+      <div class="who"><div class="av">RW</div><div><div class="nm">Rani W.</div><div class="trust"><span><svg class="ico sm"><use href="#i-hand"/></svg>12 serah terima</span><span><svg class="ico sm"><use href="#i-people"/></svg>9 pembeli</span></div></div><span class="band">&lt; 1 km</span></div>
+      <div class="rail">
+        <div class="it"><div class="bed"><i class="ink s-dress"></i><i class="string"></i><span class="tag">Rp120rb</span></div><div class="tt">Gaun batik midi</div><div class="cg">Seperti baru</div></div>
+        <div class="it"><div class="bed alt"><i class="ink s-camera"></i><i class="string"></i><span class="tag">Rp450rb</span></div><div class="tt">Kamera saku film</div><div class="cg">Baik</div></div>
+        <div class="it"><div class="bed"><i class="ink s-cap"></i><i class="string"></i><span class="tag">Rp35rb</span></div><div class="tt">Topi kanvas</div><div class="cg">Sangat baik</div></div>
+      </div>
+    </section>
+  </div>
+  <nav class="tabs" aria-label="Navigasi utama">
+    <span class="tab on"><span class="ind"><svg class="ico"><use href="#i-home"/></svg></span>Beranda</span>
+    <span class="tab"><span class="ind"><svg class="ico"><use href="#i-bag"/></svg></span>Pesanan</span>
+    <span class="tab"><span class="ind"><svg class="ico"><use href="#i-shop"/></svg></span>Lapak saya</span>
+    <span class="tab"><span class="ind"><svg class="ico"><use href="#i-chat"/></svg></span><span class="pip">2</span>Chat</span>
+    <span class="tab"><span class="ind"><svg class="ico"><use href="#i-user"/></svg></span>Akun</span>
+  </nav>
+  <div class="home-ind"></div>
+</div>
+<figcaption><strong>Beranda (Android)</strong><span>Isi dan mereknya sama, tapi kontrolnya Material 3: navigation bar dengan indikator pil lime, chip filter bersudut, dan huruf UI Roboto.</span></figcaption>
+</figure>
+
+<figure>
+<div class="phone" role="img" aria-label="Detail barang iPhone">
+  <div class="island"></div>
+  <div class="scroll" style="bottom:114px">
+    <div class="d-photo">
+      <div class="bed"><i class="ink s-camera"></i><i class="string big"></i><span class="tag big">Rp450.000</span></div>
+      <div class="d-bar"><button class="round" aria-label="Kembali"><svg class="ico"><use href="#i-chevl"/></svg></button><button class="round" aria-label="Bagikan"><svg class="ico"><use href="#i-share"/></svg></button></div>
+      <span class="dots">Foto 1 dari 4</span>
+    </div>
+    <div class="d-body">
+      <h2>Kamera saku film 35 mm</h2>
+      <div class="seller">
+        <div class="av">RW</div>
+        <div style="flex:1"><b>Rani W.</b><div class="sub">Terverifikasi, 12 serah terima dengan 9 pembeli</div></div>
+        <span class="band">&lt; 1 km</span>
+      </div>
+      <p class="note" style="margin-top:12px"><svg class="ico sm"><use href="#i-lock"/></svg>Rumah Rani tidak pernah ditampilkan. Titik serah terima dipilih setelah kamu membayar.</p>
+      <span class="grade"><svg class="ico sm"><use href="#i-check"/></svg>Kondisi: Baik</span>
+      <dl class="facts">
+        <div class="fact"><dt>Cacat</dt><dd>Goresan halus di pelat atas. Tutup baterai agak longgar, masih menutup rapat.</dd></div>
+        <div class="fact"><dt>Kelengkapan</dt><dd>Tali kamera, tutup lensa. Tanpa baterai.</dd></div>
+        <div class="fact"><dt>Ukuran</dt><dd>11 × 6,5 × 4 cm, 280 g</dd></div>
+      </dl>
+    </div>
+  </div>
+  <div class="actbar">
+    <button class="primary">Beli Rp450.000</button>
+    <div class="help">Chat dengan Rani terbuka setelah kamu membayar</div>
+  </div>
+</div>
+<figcaption><strong>Detail barang (iPhone)</strong><span>Penjual dan janji privasi ada langsung di bawah judul. Harga ada di tag dan di tombol. Chat baru terbuka setelah bayar; boleh tidaknya bertanya sebelum beli masih menunggu keputusan tim.</span></figcaption>
+</figure>
+
+<figure>
+<div class="phone android" role="img" aria-label="Detail barang Android">
+  <div class="punch"></div>
+  <div class="scroll" style="bottom:108px">
+    <div class="d-photo">
+      <div class="bed"><i class="ink s-camera"></i><i class="string big"></i><span class="tag big">Rp450.000</span></div>
+      <div class="d-bar"><button class="round" aria-label="Kembali"><svg class="ico"><use href="#i-arrowl"/></svg></button><button class="round" aria-label="Bagikan"><svg class="ico"><use href="#i-share"/></svg></button></div>
+      <span class="dots">Foto 1 dari 4</span>
+    </div>
+    <div class="d-body">
+      <h2>Kamera saku film 35 mm</h2>
+      <div class="seller">
+        <div class="av">RW</div>
+        <div style="flex:1"><b>Rani W.</b><div class="sub">Terverifikasi, 12 serah terima dengan 9 pembeli</div></div>
+        <span class="band">&lt; 1 km</span>
+      </div>
+      <p class="note" style="margin-top:12px"><svg class="ico sm"><use href="#i-lock"/></svg>Rumah Rani tidak pernah ditampilkan. Titik serah terima dipilih setelah kamu membayar.</p>
+      <span class="grade"><svg class="ico sm"><use href="#i-check"/></svg>Kondisi: Baik</span>
+      <dl class="facts"><div class="fact"><dt>Cacat</dt><dd>Goresan halus di pelat atas.</dd></div></dl>
+    </div>
+  </div>
+  <div class="actbar">
+    <button class="primary">Beli Rp450.000</button>
+    <div class="help">Chat dengan Rani terbuka setelah kamu membayar</div>
+  </div>
+  <div class="home-ind"></div>
+</div>
+<figcaption><strong>Detail barang (Android)</strong><span>Tombol kembali berupa panah Material dan mengikuti gesture Back sistem. Tata letak dan teksnya sama dengan iPhone.</span></figcaption>
+</figure>
+
+<figure>
+<div class="phone" role="img" aria-label="Checkout">
+  <div class="island"></div>
+  <div class="scroll" style="bottom:136px">
+    <div class="sb"><span>09.43</span><span>5G</span></div>
+    <div class="ios-nav"><button class="bk"><svg class="ico"><use href="#i-chevl"/></svg>Batal</button><h3>Bayar</h3></div>
+    <div class="hold"><span class="clock">04:52</span><p>Barang ini ditahan untukmu. Pembeli lain tidak bisa membelinya sampai waktu habis.</p></div>
+    <div class="pad">
+      <div class="sect">Pesananmu</div>
+      <div class="mini"><div class="bed"><i class="ink s-camera"></i></div><div><div style="font-weight:600">Kamera saku film 35 mm</div><div class="sub">dari Rani W., &lt; 1 km</div></div></div>
+      <div style="margin-top:6px">
+        <div class="line"><span>Harga barang</span><span class="money">Rp450.000</span></div>
+        <div class="line"><span>Biaya layanan<span class="sample">contoh</span></span><span class="money">Rp4.500</span></div>
+        <div class="line total"><span>Total</span><span class="money">Rp454.500</span></div>
+      </div>
+      <div class="sect">Cara bayar</div>
+      <div class="pay">
+        <div class="opt"><span class="pm">QRIS</span>QRIS, semua e-wallet<span class="radio on"></span></div>
+        <div class="opt"><span class="pm">Bank</span>Virtual account<span class="radio"></span></div>
+        <div class="opt"><span class="pm">GoPay</span>GoPay<span class="radio"></span></div>
+      </div>
+      <div style="height:12px"></div>
+    </div>
+  </div>
+  <div class="actbar"><button class="primary">Bayar Rp454.500</button><div class="help">Uangmu ditahan mitra pembayaran sampai kalian berdua konfirmasi serah terima</div></div>
+</div>
+<figcaption><strong>Checkout dan pembayaran</strong><span>Barang ditahan 5 menit, biaya layanan ditampilkan terbuka, dan uang ditahan mitra pembayaran. Angka biaya dan daftar metode bayar hanya contoh sampai tim memilih gateway.</span></figcaption>
+</figure>
+
+<figure>
+<div class="phone" role="img" aria-label="Tiket transaksi">
+  <div class="island"></div>
+  <div class="scroll" style="bottom:184px">
+    <div class="sb"><span>14.10</span><span>5G</span></div>
+    <div class="ios-nav"><button class="bk"><svg class="ico"><use href="#i-chevl"/></svg>Pesanan</button><h3>JL-2481</h3></div>
+    <div class="ticket">
+      <div class="seg">
+        <h4>Siap serah terima</h4>
+        <div class="due money">Sisa 2 hari 21 jam</div>
+        <div class="sub" style="margin-top:2px">Selesai sebelum Minggu 1 Des, 09.44</div>
+        <p class="note" style="margin-top:8px"><svg class="ico sm"><use href="#i-info"/></svg><span>Lewat batas tanpa serah terima, uang dikembalikan dan barang dijual lagi.<span class="sample">contoh</span></span></p>
+      </div>
+      <div class="seg">
+        <div class="where">
+          <svg class="ico sm"><use href="#i-pin"/></svg><span>Taman Rawamangun, gerbang utara</span><span class="k">Dipilih Rani, tempat umum dan terang</span>
+          <svg class="ico sm" style="margin-top:8px"><use href="#i-clock"/></svg><span style="margin-top:8px">Sabtu 30 Nov, <span class="money">16.00–16.30</span></span>
+        </div>
+        <div class="changed"><svg class="ico sm"><use href="#i-info"/></svg>Rani menggeser waktu dari 15.00 ke 16.00. Kamu sudah setuju.</div>
+      </div>
+      <div class="seg mini"><div class="bed" style="width:54px;height:54px"><i class="ink s-camera"></i></div><div style="flex:1"><div style="font-weight:600;font-size:15px">Kamera saku film</div><div class="sub">Uang ditahan mitra pembayaran</div></div><span class="money">Rp454.500</span></div>
+    </div>
+    <ol class="steps">
+      <li><span class="st done"><svg class="ico sm"><use href="#i-check"/></svg></span><div>Dibayar<small>Kamis 28 Nov, 09.44</small></div></li>
+      <li><span class="st done"><svg class="ico sm"><use href="#i-check"/></svg></span><div>Jadwal disepakati<small>Kamis 28 Nov, 11.20</small></div></li>
+      <li><span class="st now"></span><div>Bertemu dan cek barang<small>Cocokkan barang dengan foto dan catatan cacat</small></div></li>
+      <li><span class="st"></span><div>Kalian berdua konfirmasi<small>Uang diteruskan ke Rani</small></div></li>
+    </ol>
+    <div style="height:16px"></div>
+  </div>
+  <div class="actbar">
+    <div class="row"><button class="secondary" style="width:auto;flex:none"><svg class="ico sm"><use href="#i-chat"/></svg>Chat</button><button class="primary off">Saya sudah sampai</button></div>
+    <div class="help">Aktif saat kamu dalam 100 m dari titik, pada jam yang disepakati</div>
+    <button class="textbtn"><svg class="ico sm"><use href="#i-alert"/></svg>Ada masalah dengan barang?</button>
+  </div>
+</div>
+<figcaption><strong>Tiket transaksi</strong><span>Satu tiket bersegmen: sisa waktu dari batas 3 hari beserta tanggal pastinya, titik dan jam serah terima, lalu barangnya. Tombol utama dan jalur "ada masalah" dipasang tetap di bawah, jadi selalu terlihat.</span></figcaption>
+</figure>
+
+<figure>
+<div class="phone" role="img" aria-label="Quick chat">
+  <div class="island"></div>
+  <div class="scroll" style="bottom:206px">
+    <div class="sb"><span>15.52</span><span>5G</span></div>
+    <div class="chat-head"><button class="bk" aria-label="Kembali"><svg class="ico"><use href="#i-chevl"/></svg></button><div class="av" style="width:40px;height:40px">RW</div><div style="flex:1"><div class="nm">Rani W.</div><div class="sub">Pesanan JL-2481</div></div><button class="tr"><svg class="ico sm"><use href="#i-flag"/></svg>Laporkan</button></div>
+    <div class="ctx"><div class="bed"><i class="ink s-camera"></i></div><div style="flex:1"><b>Sabtu 30 Nov, 16.00</b><div class="sub">Taman Rawamangun, gerbang utara</div></div></div>
+    <div class="msgs">
+      <div class="sys">Jadwal disepakati. Chat ini hanya untuk pesanan JL-2481.</div>
+      <div class="bub them">Halo, kameranya sudah saya siapkan. Saya pakai jaket hijau ya.<time>15.40</time></div>
+      <div class="bub me">Siap, saya berangkat sekarang.<time>15.48</time></div>
+      <div class="bub them">Saya sudah sampai, dekat bangku semen.<time>15.51</time></div>
+      <div class="held"><svg class="ico sm"><use href="#i-pause"/></svg><span>Pesanmu belum dikirim karena berisi nomor HP. Hapus nomornya, lalu kirim lagi. Obrolan dan pembayaran tetap di Jualokal supaya kalian berdua terlindungi.</span></div>
+    </div>
+  </div>
+  <div class="composer">
+    <div class="quick"><span class="chip">Saya sudah sampai</span><span class="chip">Terlambat 10 menit</span><span class="chip">Di mana posisimu?</span><span class="chip">Saya pakai baju…</span></div>
+    <div class="input"><div class="field">Hubungi saja&nbsp;<mark>0812 3456 7890</mark></div><button class="send" aria-label="Kirim"><svg class="ico"><use href="#i-send"/></svg></button></div>
+  </div>
+  <div class="home-ind"></div>
+</div>
+<figcaption><strong>Quick chat</strong><span>Tombol pesan cepat dalam dua baris, plus ketik bebas. Nomor HP, link, alamat, dan rekening ditahan dengan nada peringatan, dan drafnya tetap ada supaya bisa diedit.</span></figcaption>
+</figure>
+
+<figure>
+<div class="phone" role="img" aria-label="Lapak saya">
+  <div class="island"></div>
+  <div class="scroll">
+    <div class="sb"><span>10.05</span><span>5G</span></div>
+    <div class="hb-head"><div class="title">Lapak saya</div></div>
+    <div class="slots">
+      <div class="row"><span style="font-size:16px;font-weight:600">Slot barang aktif</span><span class="big">3<small>/5</small></span></div>
+      <div class="cells" aria-hidden="true"><i class="cell f"></i><i class="cell f"></i><i class="cell f"></i><i class="cell"></i><i class="cell"></i></div>
+      <p>Tier Basic mendapat 5 slot. Naik ke Verified untuk slot tambahan, atau beli slot satuan.</p>
+      <button class="buy">Beli slot tambahan</button>
+    </div>
+    <p class="note" style="padding:12px 16px 0"><svg class="ico sm"><use href="#i-lock"/></svg>Titik awal lapakmu tidak pernah terlihat oleh siapa pun. Pembeli hanya melihat band jarak.</p>
+    <div class="pad">
+      <div class="sect">Barangmu</div>
+      <div class="mine"><div class="bed"><i class="ink s-bag"></i></div><div style="flex:1"><div class="t">Tas kulit selempang</div><span class="money" style="font-size:15px">Rp210.000</span><br><span class="pill hold"><svg class="ico sm"><use href="#i-clock"/></svg>Sedang di-checkout pembeli</span></div></div>
+      <div class="mine"><div class="bed alt"><i class="ink s-shoe"></i></div><div style="flex:1"><div class="t">Sepatu kanvas, 42</div><span class="money" style="font-size:15px">Rp180.000</span><br><span class="pill ok">Tampil untuk tetangga</span></div></div>
+      <div class="mine"><div class="bed"><i class="ink s-cap"></i></div><div style="flex:1"><div class="t">Topi kanvas</div><span class="money" style="font-size:15px">Rp35.000</span><br><span class="pill ok">Tampil untuk tetangga</span></div></div>
+      <div class="mine" style="border:0"><div class="bed alt"><i class="ink s-books"></i></div><div style="flex:1"><div class="t">Lampu meja + 3 buku</div><span class="money" style="font-size:15px">Rp95.000</span><br><span class="pill done">Terjual 21 Nov, tidak memakai slot</span></div></div>
+    </div>
+    <div style="height:110px"></div>
+  </div>
+  <button class="fab"><svg class="ico"><use href="#i-plus"/></svg>Tambah barang</button>
+  <nav class="tabs" aria-label="Navigasi utama">
+    <span class="tab"><svg class="ico"><use href="#i-home"/></svg>Beranda</span>
+    <span class="tab"><svg class="ico"><use href="#i-bag"/></svg>Pesanan</span>
+    <span class="tab on"><svg class="ico"><use href="#i-shop"/></svg>Lapak saya</span>
+    <span class="tab"><svg class="ico"><use href="#i-chat"/></svg><span class="pip">2</span>Chat</span>
+    <span class="tab"><svg class="ico"><use href="#i-user"/></svg>Akun</span>
+  </nav>
+  <div class="home-ind"></div>
+</div>
+<figcaption><strong>Lapak saya dan slot</strong><span>Kuota 5 slot terlihat sebagai lima kotak. Tambah barang adalah satu-satunya aksi utama di layar ini, dan barang yang sudah terjual tidak memakai slot.</span></figcaption>
+</figure>
+
+<figure>
+<div class="phone" role="img" aria-label="Akun dan tier">
+  <div class="island"></div>
+  <div class="scroll">
+    <div class="sb"><span>10.12</span><span>5G</span></div>
+    <div class="me-card"><div class="av">AS</div><div><div class="nm">Alif S.</div><div class="sub">Nama yang dilihat tetangga</div></div></div>
+    <div class="tierhead">Kamu di tier Basic</div>
+    <div class="ladder">
+      <div class="rung cur"><span class="badge"><svg class="ico sm"><use href="#i-check"/></svg></span><div><b>Basic</b><span class="you-tag">Tier kamu</span><p class="gets">Bisa membeli 1 barang sekaligus dan memasang 5 barang.</p></div></div>
+      <div class="rung next"><span class="badge"><svg class="ico sm"><use href="#i-hand"/></svg></span><div><b>Verified</b><p>Serah terima dengan 1 penjual lagi untuk naik.</p><div class="prog" aria-label="2 dari 3 penjual"><i></i></div><p>Membuka: beli 3 barang sekaligus, 10 slot.</p></div></div>
+      <div class="rung lock"><span class="badge"><svg class="ico sm"><use href="#i-lock"/></svg></span><div><b>Trusted</b><p>Setelah serah terima dengan 5 penjual berbeda. Membuka: beli 5 barang sekaligus, 20 slot.</p></div></div>
+    </div>
+    <p class="note" style="padding:12px 16px 0"><svg class="ico sm"><use href="#i-info"/></svg><span>Angka slot dan syarat tier masih contoh. Tidak ada peringatan aktif di akunmu.</span></p>
+    <div class="list">
+      <div class="li cta"><svg class="ico"><use href="#i-shop"/></svg>Mulai jual barang<svg class="ico sm"><use href="#i-chev"/></svg></div>
+      <div class="li"><svg class="ico"><use href="#i-pin"/></svg>Titik awal lapak<svg class="ico sm"><use href="#i-chev"/></svg></div>
+      <div class="li"><svg class="ico"><use href="#i-shield"/></svg>Rekening pencairan<svg class="ico sm"><use href="#i-chev"/></svg></div>
+      <div class="li"><svg class="ico"><use href="#i-flag"/></svg>Laporan keamanan<svg class="ico sm"><use href="#i-chev"/></svg></div>
+    </div>
+    <div style="height:24px"></div>
+  </div>
+  <nav class="tabs" aria-label="Navigasi utama">
+    <span class="tab"><svg class="ico"><use href="#i-home"/></svg>Beranda</span>
+    <span class="tab"><svg class="ico"><use href="#i-bag"/></svg>Pesanan</span>
+    <span class="tab"><svg class="ico"><use href="#i-shop"/></svg>Lapak saya</span>
+    <span class="tab"><svg class="ico"><use href="#i-chat"/></svg><span class="pip">2</span>Chat</span>
+    <span class="tab on"><svg class="ico"><use href="#i-user"/></svg>Akun</span>
+  </nav>
+  <div class="home-ind"></div>
+</div>
+<figcaption><strong>Akun dan tier</strong><span>Tier ditulis sebagai status, bukan pilihan: sudah dicapai, berikutnya, atau terkunci. Tiap tier menjelaskan apa yang dibukanya dengan bahasa biasa, dan progresnya hanya dilihat pemilik akun.</span></figcaption>
+</figure>
+
+<figure>
+<div class="phone dark" role="img" aria-label="Beranda mode gelap">
+  <div class="island"></div>
+  <div class="scroll">
+    <div class="sb"><span>21.03</span><span>5G</span></div>
+    <div class="hb-head"><div class="title">Lapak tetangga</div></div>
+    <div class="map hb-map">
+      <svg class="streets" viewBox="0 0 358 236" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 196c80-18 160 14 358-6v46H0z" fill="var(--map-park)"/>
+        <g stroke="var(--map-road)" fill="none" stroke-linecap="round"><path d="M-10 70c90 10 200-20 380 8" stroke-width="10"/><path d="M58 -10 88 246" stroke-width="10"/><path d="M244 -10c-10 96 20 160 8 256" stroke-width="10"/><path d="M-10 156 370 138" stroke-width="5"/><path d="M152 -10l18 256" stroke-width="5"/></g>
+      </svg>
+      <div class="area" style="left:6px;top:60px;width:112px;height:112px"><span class="mk" aria-label="Rani W., 4 barang">RW<b>4</b></span></div>
+      <div class="area" style="left:196px;top:44px;width:104px;height:104px"><span class="mk grp" aria-label="Grup 3 penjual di area ini"><svg class="ico"><use href="#i-people"/></svg>3</span></div>
+      <div class="you" style="left:150px;top:118px" aria-label="Posisimu"></div>
+      <div class="locpill"><svg class="ico sm"><use href="#i-pin"/></svg>Rawamangun, 21.02</div>
+      <button class="round" aria-label="Perbarui lokasi"><svg class="ico"><use href="#i-refresh"/></svg></button>
+      <span class="legend"><svg class="ico sm"><use href="#i-area"/></svg>Penanda = area lapak, bukan rumah</span>
+    </div>
+    <div class="chips"><span class="chip on">Semua</span><span class="chip">Pakaian</span><span class="chip">Buku</span><span class="chip">Elektronik kecil</span></div>
+    <section class="lapak">
+      <div class="who"><div class="av">S</div><div><div class="nm">Sari</div><div class="trust"><span><svg class="ico sm"><use href="#i-hand"/></svg>27 serah terima</span><span><svg class="ico sm"><use href="#i-people"/></svg>19 pembeli</span></div></div><span class="band">1–3 km</span></div>
+      <div class="rail">
+        <div class="it"><div class="bed"><i class="ink s-bag"></i><i class="string"></i><span class="tag">Rp210rb</span></div><div class="tt">Tas kulit selempang</div><div class="cg">Sangat baik</div></div>
+        <div class="it"><div class="bed alt"><i class="ink s-dress"></i><i class="string"></i><span class="tag">Rp75rb</span></div><div class="tt">Rok lipit</div><div class="cg">Baik</div></div>
+        <div class="it"><div class="bed"><i class="ink s-shoe"></i><i class="string"></i><span class="tag">Rp150rb</span></div><div class="tt">Sepatu lari, 40</div><div class="cg">Cukup</div></div>
+      </div>
+    </section>
+  </div>
+  <nav class="tabs" aria-label="Navigasi utama">
+    <span class="tab on"><svg class="ico"><use href="#i-home"/></svg>Beranda</span>
+    <span class="tab"><svg class="ico"><use href="#i-bag"/></svg>Pesanan</span>
+    <span class="tab"><svg class="ico"><use href="#i-shop"/></svg>Lapak saya</span>
+    <span class="tab"><svg class="ico"><use href="#i-chat"/></svg><span class="pip">2</span>Chat</span>
+    <span class="tab"><svg class="ico"><use href="#i-user"/></svg>Akun</span>
+  </nav>
+  <div class="home-ind"></div>
+</div>
+<figcaption><strong>Mode gelap</strong><span>Dirancang sejak awal, bukan sekadar dibalik otomatis. Alas foto barang tetap krem karena foto asli tidak diwarnai ulang, dan lime tetap menandai satu hal yang aktif.</span></figcaption>
+</figure>
+
+</main>
+</body>
+</html>
