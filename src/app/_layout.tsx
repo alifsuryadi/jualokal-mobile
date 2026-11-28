@@ -8,18 +8,37 @@ import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { SessionProvider, useSession } from '@/lib/session';
 import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <SessionProvider>
+        <RootNavigator />
+      </SessionProvider>
+    </SafeAreaProvider>
+  );
+}
+
+/**
+ * Urutan masuk: onboarding → masuk/daftar → verifikasi → penjelasan izin lokasi → tab.
+ * Setiap tahap dijaga `Stack.Protected`; saat status berubah, router pindah sendiri
+ * ke layar pertama yang diizinkan. Splash ditahan sampai font, sesi, dan profil siap,
+ * supaya tidak ada layar yang salah sempat terlihat.
+ */
+function RootNavigator() {
   const theme = useTheme();
-  const [loaded, error] = useFonts({
+  const session = useSession();
+  const [fontsLoaded, fontError] = useFonts({
     EBGaramond_500Medium,
     EBGaramond_600SemiBold,
     JetBrainsMono_500Medium,
     JetBrainsMono_600SemiBold,
   });
+  const ready = (fontsLoaded || !!fontError) && session.ready;
 
   // Latar root = canvas supaya tidak ada kilatan putih saat transisi/rotasi.
   useEffect(() => {
@@ -27,20 +46,49 @@ export default function RootLayout() {
   }, [theme.colors.canvas]);
 
   useEffect(() => {
-    if (loaded || error) SplashScreen.hide();
-  }, [loaded, error]);
+    if (ready) SplashScreen.hide();
+  }, [ready]);
 
-  if (!loaded && !error) return null;
+  if (!ready) return null;
+
+  const { onboardingDone, member, restoreError, locationAsked } = session;
+  const signedIn = member !== null;
+  const verified = member?.identityVerified === true;
 
   return (
-    <SafeAreaProvider>
+    <>
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: theme.colors.canvas },
         }}
-      />
-    </SafeAreaProvider>
+      >
+        <Stack.Protected guard={!onboardingDone}>
+          <Stack.Screen name="selamat-datang" />
+        </Stack.Protected>
+
+        <Stack.Protected guard={onboardingDone && !signedIn && !restoreError}>
+          <Stack.Screen name="masuk" />
+          <Stack.Screen name="daftar" />
+        </Stack.Protected>
+
+        <Stack.Protected guard={!signedIn && restoreError}>
+          <Stack.Screen name="gangguan" />
+        </Stack.Protected>
+
+        <Stack.Protected guard={signedIn && !verified}>
+          <Stack.Screen name="verifikasi" />
+        </Stack.Protected>
+
+        <Stack.Protected guard={verified && !locationAsked}>
+          <Stack.Screen name="izin-lokasi" />
+        </Stack.Protected>
+
+        <Stack.Protected guard={verified && locationAsked}>
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+      </Stack>
+    </>
   );
 }
