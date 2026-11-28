@@ -72,9 +72,9 @@ jadi tiap perubahan perlu ADR baru (disepakati tim) sebelum dibangun.
 | Peta | `@maplibre/maplibre-react-native` + style OpenFreeMap (sama dengan web) | Konsisten dengan web, tanpa API key. Butuh **dev build** (tidak jalan di Expo Go) |
 | Auth | Firebase Auth (email + Google Sign-In native) | Akun sama dengan website |
 | Data | Firestore, rules tetap "client hanya baca miliknya" | Penulisan privileged lewat backend |
-| Backend bersama | **Cloud Functions for Firebase** (callable + webhook) | Dipakai web dan mobile; verifikasi ID token; webhook payment gateway |
+| Backend bersama | ~~Cloud Functions for Firebase~~ → **client + Firestore rules** (Spark, lihat §7) | Cloud Functions butuh paket Blaze (berbayar). Untuk capstone, aturan dijaga di rules |
 | Chat | Firestore subcollection per transaksi + listener realtime | Quick chat terikat transaksi, bukan DM bebas |
-| Payment | Midtrans atau Xendit (sandbox dulu) via Functions | Webhook butuh host nyata → perlu project Firebase hosted (plan Blaze) |
+| Payment | **Simulasi** (lihat §7) | Gateway butuh webhook di server (Blaze). Tidak dikejar untuk capstone |
 | Notifikasi | Expo Notifications (FCM/APNs) | Chat, jadwal, deadline 3 hari |
 | Lokasi | `expo-location`, hanya saat app dipakai | Sesuai aturan "tidak ada tracking terus-menerus" |
 | Kode bersama | Folder `domain/` (salin dulu dari web, nanti jadi paket bersama) | Aturan tier, band, deadline tetap satu sumber |
@@ -124,15 +124,15 @@ dari server functions ke API ini.
 |---|---|---|
 | 0. Keputusan | Jawab pertanyaan di bagian 7, tulis ADR baru di repo web bersama tim | Aturan baru disepakati |
 | 1. Desain ✅ | Arah visual + prototipe layar kunci (skill frontend-design), audit UX (impeccable finish review, 3 putaran, verdict ship) | `design/prototype.html` + `DESIGN.md` + `.impeccable/design.json` |
-| 2. Fondasi | Repo baru, Expo + router, tema/token, emulator via IP LAN, CI ringan | App kosong jalan di HP |
-| 3. Akun | Auth, onboarding, verifikasi simulasi, izin lokasi | Bisa masuk dengan akun yang sama dengan web |
-| 4. Backend bersama | Cloud Functions: aktivasi seller, listing, discovery 10 km aman privasi | API dipakai mobile (dan web) |
+| 2. Fondasi ✅ | Repo baru, Expo + router, tema/token, emulator via IP LAN, dev build Android (CI ringan belum) | App kosong jalan di HP |
+| 3. Akun ✅ | Auth, onboarding, verifikasi simulasi, izin lokasi | Bisa masuk dengan akun yang sama dengan web |
+| 4. Data & rules (Spark) | Pindahkan Functions akun ke client + rules, `src/domain/`, skrip seed emulator, rules untuk seller/listing/discovery | Tanpa Cloud Functions, semua Rp0 |
 | 5. Beli | Peta, daftar, detail, preview seller | Discovery nyata di HP |
 | 6. Jual | Aktivasi seller, buat/kelola listing, kuota 5 slot | Seller bisa posting dari HP |
-| 7. Bayar | Checkout hold, gateway sandbox, webhook, fee | Transaksi sandbox end-to-end |
+| 7. Bayar | Checkout hold, pembayaran simulasi, fee | Transaksi simulasi end-to-end |
 | 8. Transaksi | Quick chat, jadwal, deadline 3 hari, presence check, konfirmasi | Alur sukses + mismatch |
 | 9. Tier & revenue | Tier basic/verified/trusted, beli slot | Aturan bisnis aktif |
-| 10. Rilis | Polish, impeccable `audit`, EAS build internal (Play Console internal testing) | APK/AAB uji |
+| 10. Rilis | Polish, impeccable `audit`, APK release dibangun lokal, dibagikan langsung ke tim | APK uji |
 
 ---
 
@@ -159,15 +159,35 @@ dari server functions ke API ini.
 
 **Sudah diputuskan (2026-11-28):**
 - Stack: **Expo React Native**.
-- Backend bersama (Cloud Functions): **dibangun pemilik app mobile sendiri**. Website menyusul
-  memakai API yang sama, dikoordinasikan dengan teman web.
+- Backend bersama: **dibangun pemilik app mobile sendiri**. Website menyusul memakai data dan
+  rules Firestore yang sama, dikoordinasikan dengan teman web. (Awalnya Cloud Functions, diganti
+  client + rules karena paket Spark, lihat poin biaya di bawah.)
 - "Map original" = **peta jalan asli** (MapLibre + OpenFreeMap seperti web, atau Google Maps).
 - Quick chat = **template pesan cepat + ketik bebas**, dengan filter nomor HP, link, alamat, dan
   rekening. Chat terikat transaksi, bukan DM bebas.
+- Platform: **Android dulu**, iOS menyusul (sebagian besar tim memakai Android). Kode tetap Expo
+  lintas platform: fitur dikembangkan dan diuji di Android (emulator + HP), iOS hanya dicek
+  singkat di akhir tiap fase supaya tidak rusak. APK uji dibagikan langsung (lihat poin biaya).
+  Nama paket Android: `com.jualokal.app` (permanen). `ios.bundleIdentifier` ditunda.
+- Pengembangan memakai **dev build Android** (`expo-dev-client`), bukan Expo Go, karena peta
+  MapLibre dan Google Sign-In butuh kode native.
+- **Biaya Rp0 (capstone):** Firebase paket **Spark, tanpa kartu**. Konsekuensinya:
+  - Tidak ada Cloud Functions dan Cloud Storage di project hosted. Logika ditulis di client
+    (`src/domain/`), dan Firestore rules menjadi penjaga utama: validasi field, pemilik dokumen,
+    dan transisi status. Functions akun yang sudah ada (`ensureMemberProfile`,
+    `completeSimulatedVerification`) akan dipindah ke client + rules.
+  - **Privasi dilonggarkan secara sadar:** Home Anchor tetap disimpan privat (hanya pemilik
+    yang bisa membaca), tapi discovery memakai **titik publik yang disamarkan** (dibulatkan
+    sekitar 1 km). Distance Band dihitung di client dari titik samaran itu.
+  - Foto listing dikompres (lebar sekitar 800 px, JPEG) lalu disimpan di Firestore atau di tier
+    gratis Cloudinary (diputuskan di `feat/jual`).
+  - Pembayaran **tetap simulasi**, tanpa gateway. Notifikasi push opsional.
+  - APK dibangun lokal dan dibagikan langsung (tanpa Play Console). iOS tidak dikejar.
+  - Selama develop tetap memakai emulator. Project Spark dibuat menjelang uji tim atau demo.
 
 **Masih terbuka:**
-1. Android dulu atau Android + iOS? Sudah ada project Firebase hosted?
-2. **Payment:** sandbox atau uang asli? Gateway apa? Berapa fee transaksi, dan siapa yang membayar?
+1. Siapa yang membuat project Firebase Spark, dan kapan (cukup menjelang uji tim)?
+2. **Fee transaksi** (hanya angka simulasi): berapa %, dan siapa yang membayar?
 3. **Tier & slot:** syarat naik tier, kuota listing per tier, harga slot tambahan.
 4. **3 hari:** dihitung dari kapan?
 5. **Deadline & lingkup:** kapan app harus bisa didemokan, fitur mana yang wajib di versi pertama?
