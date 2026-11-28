@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { TabScreen } from '@/components/TabScreen';
 import { Button, Helper } from '@/components/ui';
+import { sellerInitials } from '@/domain/discovery';
 import { publicName, type BuyerTier } from '@/lib/member';
 import { useSession } from '@/lib/session';
 import { radius, spacing, touch, typography, useTheme } from '@/theme';
@@ -16,8 +17,7 @@ const tierLabel: Record<BuyerTier, string> = {
 
 export default function AkunScreen() {
   const { member, signOut } = useSession();
-  const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const [busy, setBusy] = useState(false);
 
   if (!member) return null;
@@ -36,49 +36,51 @@ export default function AkunScreen() {
   ];
 
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.canvas }}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.snug }]}
-    >
-      <Text accessibilityRole="header" style={[typography.display, { color: scheme === 'dark' ? colors.onShell : colors.shell }]}>
-        Akun
-      </Text>
-
-      <View style={styles.person}>
-        <View style={[styles.avatar, { backgroundColor: colors.bed }]}>
-          <Text style={[typography.navTitle, { color: colors.ink }]}>{name.charAt(0).toUpperCase()}</Text>
-        </View>
-        <View style={styles.personText}>
-          <Text style={[typography.headlinePerson, { color: colors.ink }]}>{name}</Text>
-          <Helper>Nama yang dilihat tetangga</Helper>
-        </View>
-      </View>
-
-      <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-        {rows.map(([label, value], i) => (
-          <View
-            key={label}
-            style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}
-          >
-            <Text style={[typography.body, { color: colors.muted }]}>{label}</Text>
-            <Text style={[typography.body, styles.value, { color: colors.ink }]} numberOfLines={1}>
-              {value}
-            </Text>
+    <TabScreen title="Akun">
+      <View style={styles.content}>
+        <View style={styles.person}>
+          <View style={[styles.avatar, { backgroundColor: colors.bed, borderColor: colors.line }]}>
+            <Text style={[typography.navTitle, { color: colors.ink }]}>{sellerInitials(name)}</Text>
           </View>
-        ))}
+          <View style={styles.personText}>
+            <Text style={[typography.headlinePerson, { color: colors.ink }]}>{name}</Text>
+            <Helper>Nama yang dilihat tetangga</Helper>
+          </View>
+        </View>
+
+        <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          {rows.map(([label, value], i) => (
+            <View
+              key={label}
+              style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line }]}
+            >
+              <Text style={[typography.body, { color: colors.muted }]}>{label}</Text>
+              <Text style={[typography.body, styles.value, { color: colors.ink }]} numberOfLines={1}>
+                {value}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        <Helper>Tier, profil lengkap, laporan keamanan, dan pengaturan bahasa menyusul.</Helper>
+
+        <Button variant="secondary" label="Keluar" onPress={handleSignOut} loading={busy} />
       </View>
-
-      <Helper>Tier, profil lengkap, laporan keamanan, dan pengaturan bahasa menyusul.</Helper>
-
-      <Button variant="secondary" label="Keluar" onPress={handleSignOut} loading={busy} />
-    </ScrollView>
+    </TabScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing.gutter, paddingBottom: spacing.section, gap: spacing.gutter },
+  content: { paddingHorizontal: spacing.gutter, gap: spacing.gutter },
   person: { flexDirection: 'row', alignItems: 'center', gap: spacing.snug, marginTop: spacing.tight },
-  avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   personText: { flex: 1, gap: 2 },
   list: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: 14 },
   row: {
