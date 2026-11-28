@@ -10,10 +10,19 @@ rules_version = '2';
 //   `created_at` tidak pernah bisa diubah dari client.
 // - Server web memakai Admin SDK, yang melewati rules ini, jadi web tidak terpengaruh.
 //   Repo web harus memakai file yang sama kalau berbagi project hosted.
+// - `lapak` (profil publik seller) dan `listings` hanya bisa dibaca member terverifikasi.
+//   Lokasi di dokumen itu hanya titik area yang dibulatkan ±1 km (`snapToAreaCell`),
+//   tidak pernah Home Anchor. Penulisan dari client belum dibuka (menyusul di feat/jual).
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
       return request.auth != null;
+    }
+
+    function isVerifiedViewer() {
+      return signedIn()
+        && get(/databases/$(database)/documents/member_profiles/$(request.auth.uid))
+          .data.identity_verification_status == 'simulated_verified';
     }
 
     function isSelf(memberId) {
@@ -76,6 +85,19 @@ service cloud.firestore {
       allow create: if isSelf(memberId) && isDefaultProfile(memberId);
       allow update: if isSelf(memberId) && isSimulatedVerification(memberId);
       allow delete: if false;
+    }
+
+    match /lapak/{sellerId} {
+      allow get, list: if isVerifiedViewer();
+      allow write: if false;
+    }
+
+    // Rules bukan filter: query daftar listing WAJIB menyertakan `status == 'active'`.
+    match /listings/{listingId} {
+      allow get: if isVerifiedViewer()
+        && (resource.data.status == 'active' || resource.data.seller_id == request.auth.uid);
+      allow list: if isVerifiedViewer() && resource.data.status == 'active';
+      allow write: if false;
     }
 
     match /{document=**} {

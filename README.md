@@ -6,7 +6,7 @@ sistem desain di [DESIGN.md](DESIGN.md).
 
 ## Menjalankan untuk pengembangan
 
-Butuh Node, Java 11+ (untuk emulator Firestore), dan Expo Go di HP. Tidak butuh akun Firebase:
+Butuh Node 22.18+ (skrip seed dan uji domain menjalankan file `.ts` langsung), Java 11+ (untuk emulator Firestore), dan Expo Go di HP. Tidak butuh akun Firebase:
 semuanya jalan di Firebase Emulator Suite dengan project `demo-jualokal` (sama dengan web).
 
 ```bash
@@ -28,6 +28,15 @@ npx expo start
 Scan QR dengan Expo Go. HP harus satu Wi-Fi dengan laptop; app menghubungi emulator di IP
 laptop yang sama dengan dev server Expo. Kalau perlu alamat lain, buat `.env.local` berisi
 `EXPO_PUBLIC_FIREBASE_EMULATOR_HOST=<ip-laptop>`.
+
+Data contoh untuk Beranda (lapak dan barang di sekitar lokasimu), dijalankan saat emulator
+menyala. Ambil koordinat HP dari Google Maps (tekan lama titik lokasimu, lalu salin angkanya):
+
+```bash
+npm run seed -- -6.1937 106.8892
+```
+
+Peta butuh internet di HP (tile dari OpenFreeMap). Aplikasi tidak menyimpan lokasimu.
 
 UI emulator: http://127.0.0.1:4000. Data emulator disimpan di `.emulator-data/` saat emulator
 dihentikan dengan Ctrl+C, jadi akun uji tetap ada di sesi berikutnya.
@@ -63,3 +72,5 @@ npx eas-cli@latest build --profile development --platform android
 - `firestore.rules`: penjaga utama data (paket Spark, tanpa Cloud Functions; lihat MOBILE_PLAN §7).
   Uji dengan `npm run test:rules`. Repo web harus memakai file yang sama kalau berbagi project.
 - `scripts/rules.test.mjs`: uji rules (`node --test` + `@firebase/rules-unit-testing`).
+- `src/domain/`: aturan murni (discovery, band jarak, titik area ±1 km). Uji: `npm run test:domain`.
+- `scripts/seed.mjs`: data contoh lapak/listing untuk emulator (`npm run seed -- <lat> <lng>`).

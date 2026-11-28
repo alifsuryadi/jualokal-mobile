@@ -4,7 +4,19 @@ import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  documentId,
+  getDocs,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080').split(':');
 
@@ -158,3 +170,61 @@ describe('membaca dan menghapus', () => {
   test('tidak boleh menghapus profil sendiri', () => assertFails(deleteDoc(ref('rani'))));
   test('koleksi lain tertutup', () => assertFails(getDoc(doc(db('rani'), 'listings', 'x'))));
 });
+
+describe('lapak dan listings', () => {
+  const lapak = { seller_id: 'budi', public_name: 'Budi S.', area_lat: -6.205, area_lng: 106.845 };
+  const listingDoc = (status) => ({ seller_id: 'budi', status, category: 'buku', area_lat: -6.205, area_lng: 106.845 });
+
+  beforeEach(async () => {
+    const stamp = { created_at: new Date(), updated_at: new Date() };
+    await seed('rani', defaultProfile('rani', { ...stamp, ...verifiedFields('rani') }));
+    await seed('citra', defaultProfile('citra', stamp)); // belum terverifikasi
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const store = ctx.firestore();
+      await setDoc(doc(store, 'lapak', 'budi'), lapak);
+      await setDoc(doc(store, 'listings', 'aktif'), listingDoc('active'));
+      await setDoc(doc(store, 'listings', 'terjual'), listingDoc('sold'));
+    });
+  });
+
+  const activeQuery = (uid) =>
+    query(collection(db(uid), 'listings'), where('status', '==', 'active'), where('area_lat', '>=', -6.3), where('area_lat', '<=', -6.1));
+
+  test('member terverifikasi boleh membaca lapak', () => assertSucceeds(getDoc(doc(db('rani'), 'lapak', 'budi'))));
+  test('member terverifikasi boleh query lapak per id (seperti app)', () =>
+    assertSucceeds(getDocs(query(collection(db('rani'), 'lapak'), where(documentId(), 'in', ['budi', 'x'])))));
+  test('member terverifikasi boleh query listing aktif', () => assertSucceeds(getDocs(activeQuery('rani'))));
+  test('member terverifikasi boleh membaca listing aktif', () =>
+    assertSucceeds(getDoc(doc(db('rani'), 'listings', 'aktif'))));
+
+  test('query tanpa filter status ditolak', () =>
+    assertFails(getDocs(query(collection(db('rani'), 'listings'), where('area_lat', '>=', -6.3)))));
+  test('listing terjual milik orang lain tidak bisa dibaca', () =>
+    assertFails(getDoc(doc(db('rani'), 'listings', 'terjual'))));
+  test('member belum terverifikasi tidak boleh membaca lapak', () =>
+    assertFails(getDoc(doc(db('citra'), 'lapak', 'budi'))));
+  test('member belum terverifikasi tidak boleh query listing', () => assertFails(getDocs(activeQuery('citra'))));
+  test('akun tanpa profil tidak boleh query listing', () => assertFails(getDocs(activeQuery('dodi'))));
+  test('tanpa login tidak boleh membaca lapak', () => assertFails(getDoc(doc(db(null), 'lapak', 'budi'))));
+  test('tanpa login tidak boleh query listing', () =>
+    assertFails(getDocs(query(collection(db(null), 'listings'), where('status', '==', 'active')))));
+
+  test('tidak boleh membuat lapak', () => assertFails(setDoc(doc(db('rani'), 'lapak', 'rani'), { ...lapak, seller_id: 'rani' })));
+  test('tidak boleh mengubah lapak orang lain', () =>
+    assertFails(updateDoc(doc(db('rani'), 'lapak', 'budi'), { public_name: 'X' })));
+  test('tidak boleh membuat listing', () =>
+    assertFails(setDoc(doc(db('rani'), 'listings', 'baru'), { ...listingDoc('active'), seller_id: 'rani' })));
+  test('tidak boleh mengubah listing', () =>
+    assertFails(updateDoc(doc(db('rani'), 'listings', 'aktif'), { status: 'sold' })));
+  test('tidak boleh menghapus listing', () => assertFails(deleteDoc(doc(db('rani'), 'listings', 'aktif'))));
+});
+
+function verifiedFields(memberId) {
+  return {
+    public_first_name: 'Rani',
+    public_last_initial: 'W',
+    identity_verification_status: 'simulated_verified',
+    identity_verified_at: new Date(),
+    verification_provider_reference: `simulation/${memberId}`,
+  };
+}
