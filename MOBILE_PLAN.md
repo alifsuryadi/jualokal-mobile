@@ -126,9 +126,9 @@ dari server functions ke API ini.
 | 1. Desain ✅ | Arah visual + prototipe layar kunci (skill frontend-design), audit UX (impeccable finish review, 3 putaran, verdict ship) | `design/prototype.html` + `DESIGN.md` + `.impeccable/design.json` |
 | 2. Fondasi ✅ | Repo baru, Expo + router, tema/token, emulator via IP LAN, dev build Android (CI ringan belum) | App kosong jalan di HP |
 | 3. Akun ✅ | Auth, onboarding, verifikasi simulasi, izin lokasi | Bisa masuk dengan akun yang sama dengan web |
-| 4. Data & rules (Spark) | Pindahkan Functions akun ke client + rules, `src/domain/`, skrip seed emulator, rules untuk seller/listing/discovery | Tanpa Cloud Functions, semua Rp0 |
-| 5. Beli | Peta, daftar, detail, preview seller | Discovery nyata di HP |
-| 6. Jual | Aktivasi seller, buat/kelola listing, kuota 5 slot | Seller bisa posting dari HP |
+| 4. Data & rules (Spark) ✅ | Pindahkan Functions akun ke client + rules, `src/domain/`, skrip seed emulator, rules untuk seller/listing/discovery | Tanpa Cloud Functions, semua Rp0 |
+| 5. Beli ✅ | Peta, daftar, detail (preview seller lewat kartu di detail) | Discovery nyata di HP |
+| 6. Jual ✅ | Aktivasi seller (titik awal privat), tambah barang dengan 3–5 foto, tarik barang, kuota 5 slot (payout, pindah titik, edit barang belum) | Seller bisa posting dari HP |
 | 7. Bayar | Checkout hold, pembayaran simulasi, fee | Transaksi simulasi end-to-end |
 | 8. Transaksi | Quick chat, jadwal, deadline 3 hari, presence check, konfirmasi | Alur sukses + mismatch |
 | 9. Tier & revenue | Tier basic/verified/trusted, beli slot | Aturan bisnis aktif |
@@ -179,8 +179,12 @@ dari server functions ke API ini.
   - **Privasi dilonggarkan secara sadar:** Home Anchor tetap disimpan privat (hanya pemilik
     yang bisa membaca), tapi discovery memakai **titik publik yang disamarkan** (dibulatkan
     sekitar 1 km). Distance Band dihitung di client dari titik samaran itu.
-  - Foto listing dikompres (lebar sekitar 800 px, JPEG) lalu disimpan di Firestore atau di tier
-    gratis Cloudinary (diputuskan di `feat/jual`).
+  - Foto listing **dikompres lalu disimpan di Firestore** (diputuskan 2026-11-28, tanpa
+    Cloudinary): 3–5 foto per barang, sisi terpanjang 1000 px JPEG, satu dokumen per foto di
+    `listing_photos/{listingId}_{i}` (maks ±900 KB base64). Thumbnail 240 px ikut di dokumen
+    listing supaya Beranda tanpa baca tambahan; foto penuh hanya dibaca di layar detail.
+  - Kuota 5 slot dijaga rules lewat counter di dokumen lapak yang wajib berubah dalam batch
+    yang sama dengan listing. Titik awal seller dipilih sekali (belum bisa dipindah).
   - Pembayaran **tetap simulasi**, tanpa gateway. Notifikasi push opsional.
   - APK dibangun lokal dan dibagikan langsung (tanpa Play Console). iOS tidak dikejar.
   - Selama develop tetap memakai emulator. Project Spark dibuat menjelang uji tim atau demo.
