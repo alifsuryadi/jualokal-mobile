@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { Body, Button, Screen, ScreenTitle } from '@/components/ui';
+import { Logo } from '@/components/Logo';
 import { useSession } from '@/lib/session';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
@@ -41,36 +42,32 @@ export default function SelamatDatang() {
     <Screen
       actions={
         <>
-          <Button
-            label={last ? 'Mulai' : 'Lanjut'}
-            onPress={() => (last ? finishOnboarding() : setIndex(index + 1))}
-          />
+          <Button label={last ? 'Mulai' : 'Lanjut'} onPress={() => (last ? finishOnboarding() : setIndex(index + 1))} />
           <View style={styles.row}>
-            {index > 0 ? (
-              <Button variant="text" label="Kembali" onPress={() => setIndex(index - 1)} />
-            ) : (
-              <View />
-            )}
+            {index > 0 ? <Button variant="text" label="Kembali" onPress={() => setIndex(index - 1)} /> : <View />}
             {!last ? <Button variant="text" label="Lewati" onPress={finishOnboarding} /> : null}
           </View>
         </>
       }
     >
-      <View
-        accessibilityRole="progressbar"
-        accessibilityLabel={`Langkah ${index + 1} dari ${steps.length}`}
-        style={styles.dots}
-      >
-        {steps.map((s, i) => (
-          <View
-            key={s.title}
-            style={[
-              styles.dot,
-              { backgroundColor: i === index ? colors.focus : colors.lineStrong },
-              i === index && styles.dotOn,
-            ]}
-          />
-        ))}
+      <View style={styles.brand}>
+        <Logo size={44} />
+        <View
+          accessibilityRole="progressbar"
+          accessibilityLabel={`Langkah ${index + 1} dari ${steps.length}`}
+          style={styles.dots}
+        >
+          {steps.map((s, i) => (
+            <View
+              key={s.title}
+              style={[
+                styles.dot,
+                { backgroundColor: i === index ? colors.focus : colors.lineStrong },
+                i === index && styles.dotOn,
+              ]}
+            />
+          ))}
+        </View>
       </View>
 
       <View style={styles.art}>{step.art()}</View>
@@ -148,6 +145,7 @@ function StepsArt() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between' },
+  brand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   dots: { flexDirection: 'row', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   dotOn: { width: 24 },

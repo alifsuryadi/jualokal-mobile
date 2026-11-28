@@ -15,7 +15,7 @@
       "package": "com.jualokal.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#f4fbef",
+        "backgroundColor": "#173c2b",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -33,7 +33,7 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 200,
+          "imageWidth": 120,
           "backgroundColor": "#f4fbef",
           "dark": {
             "image": "./assets/splash-icon.png",
