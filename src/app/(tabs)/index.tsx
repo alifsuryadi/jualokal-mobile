@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryChips } from '@/components/beranda/CategoryChips';
 import { LapakRow } from '@/components/beranda/LapakRow';
+import { NearbyMap } from '@/components/beranda/NearbyMap';
 import { Button, Notice } from '@/components/ui';
 import {
   categoryLabel,
@@ -113,6 +114,13 @@ export default function BerandaScreen() {
 
         {location.status === 'ready' && nearby.status === 'ready' ? (
           <>
+            <NearbyMap
+              position={location.position}
+              readAt={location.readAt}
+              groups={groups}
+              lapakById={nearby.data.lapakById}
+              onRefresh={refresh}
+            />
             <CategoryChips value={category} onChange={setCategory} />
 
             {outcome?.kind === 'nearby-empty' ? (
