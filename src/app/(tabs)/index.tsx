@@ -1,5 +1,14 @@
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryChips } from '@/components/beranda/CategoryChips';
@@ -29,6 +38,14 @@ export default function BerandaScreen() {
   const { location, nearby, busy, refresh, requestPermission } = useNearby();
   const [category, setCategory] = useState<CategoryFilter>('semua');
   const [refreshing, setRefreshing] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  // Posisi y tiap baris lapak, untuk lompat dari penanda peta.
+  const rowY = useRef(new Map<string, number>());
+
+  function scrollToSeller(sellerId: string) {
+    const y = rowY.current.get(sellerId);
+    if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.snug), animated: true });
+  }
 
   const groups = useMemo(() => {
     if (nearby.status !== 'ready' || location.status !== 'ready' || !member) return [];
@@ -67,6 +84,7 @@ export default function BerandaScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <ScrollView
+        ref={scrollRef}
         style={{ backgroundColor: colors.canvas }}
         contentContainerStyle={{ paddingTop: insets.top + spacing.snug, paddingBottom: spacing.section }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.muted} />}
@@ -120,6 +138,7 @@ export default function BerandaScreen() {
               groups={groups}
               lapakById={nearby.data.lapakById}
               onRefresh={refresh}
+              onSelectSeller={scrollToSeller}
             />
             <CategoryChips value={category} onChange={setCategory} />
 
@@ -140,6 +159,7 @@ export default function BerandaScreen() {
                   const lapak = lapakById.get(group.sellerId);
                   return lapak ? (
                     <LapakRow
+                      onLayout={(y) => rowY.current.set(group.sellerId, y)}
                       key={group.sellerId}
                       lapak={lapak}
                       band={group.band}

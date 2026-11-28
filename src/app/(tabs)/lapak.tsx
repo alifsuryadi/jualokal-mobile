@@ -1,11 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatPriceFull } from '@/components/beranda/ItemCard';
 import { Icon } from '@/components/Icon';
 import { ListingImage } from '@/components/ListingImage';
+import { TabScreen } from '@/components/TabScreen';
 import { Button, Notice } from '@/components/ui';
 import { SLOT_LIMIT } from '@/domain/selling';
 import { fetchMyLapak, fetchMyListings, withdrawListing, type MyLapak, type MyListing } from '@/lib/selling';
@@ -25,8 +25,7 @@ type State =
   | { kind: 'seller'; lapak: MyLapak; listings: MyListing[] };
 
 export default function LapakScreen() {
-  const { colors, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
 
@@ -73,93 +72,87 @@ export default function LapakScreen() {
     ]);
   }
 
-  const titleColor = scheme === 'dark' ? colors.onShell : colors.shell;
-
   return (
-    <View style={[styles.fill, { backgroundColor: colors.canvas }]}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + spacing.snug, paddingBottom: 120 }}>
-        <Text accessibilityRole="header" style={[typography.display, styles.gutter, { color: titleColor }]}>
-          Lapak saya
-        </Text>
-
-        {state.kind === 'loading' ? (
-          <View style={styles.center}>
-            <ActivityIndicator color={colors.muted} accessibilityLabel="Memuat lapakmu" />
-          </View>
-        ) : null}
-
-        {state.kind === 'failed' ? (
-          <View style={[styles.gutter, styles.block]}>
-            <Notice>Lapakmu belum bisa dimuat. Pastikan HP terhubung ke server, lalu coba lagi.</Notice>
-            <Button label="Coba lagi" variant="secondary" onPress={load} />
-          </View>
-        ) : null}
-
-        {state.kind === 'not-seller' ? (
-          <View style={[styles.gutter, styles.block]}>
-            <Text style={[typography.body, { color: colors.ink }]}>
-              Punya barang layak pakai yang ingin dilepas? Buka lapak untuk memasang sampai {SLOT_LIMIT} barang.
-            </Text>
-            <View style={styles.note}>
-              <Icon name="lock" color={colors.muted} size={18} />
-              <Text style={[typography.caption, styles.noteText, { color: colors.muted }]}>
-                Kamu memilih titik awal lapak di peta. Titik itu tidak pernah terlihat oleh siapa pun; pembeli hanya
-                melihat band jarak.
-              </Text>
-            </View>
-            <Button label="Buka lapak" onPress={() => router.push('/jual/aktivasi')} />
-          </View>
-        ) : null}
-
-        {state.kind === 'seller' ? (
-          <>
-            <SlotMeter used={state.lapak.activeListingCount} />
-            <View style={[styles.note, styles.gutter, { marginTop: spacing.snug }]}>
-              <Icon name="lock" color={colors.muted} size={18} />
-              <Text style={[typography.caption, styles.noteText, { color: colors.muted }]}>
-                Titik awal lapakmu tidak pernah terlihat oleh siapa pun. Pembeli hanya melihat band jarak.
-              </Text>
-            </View>
-
-            <Text style={[typography.titleSection, styles.gutter, styles.section, { color: colors.ink }]}>
-              Barangmu
-            </Text>
-            {state.listings.length === 0 ? (
-              <Text style={[typography.body, styles.gutter, { color: colors.muted }]}>
-                Belum ada barang. Ketuk Tambah barang untuk memasang yang pertama.
-              </Text>
-            ) : (
-              state.listings.map((listing, index) => (
-                <MineRow
-                  key={listing.id}
-                  listing={listing}
-                  last={index === state.listings.length - 1}
-                  alt={index % 2 === 1}
-                  busy={withdrawing === listing.id}
-                  onWithdraw={() => confirmWithdraw(listing, state.lapak.activeListingCount)}
-                />
-              ))
-            )}
-          </>
-        ) : null}
-      </ScrollView>
-
-      {state.kind === 'seller' && state.lapak.activeListingCount < SLOT_LIMIT ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Tambah barang"
-          onPress={() => router.push('/jual/tambah')}
-          style={({ pressed }) => [
-            styles.fab,
-            { backgroundColor: colors.lime },
-            pressed && { transform: [{ scale: 0.97 }] },
-          ]}
-        >
-          <Text style={[styles.fabPlus, { color: colors.onLime }]}>+</Text>
-          <Text style={[typography.button, { color: colors.onLime }]}>Tambah barang</Text>
-        </Pressable>
+    <TabScreen
+      title="Lapak saya"
+      bottomSpace={120}
+      floating={
+        state.kind === 'seller' && state.lapak.activeListingCount < SLOT_LIMIT ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Tambah barang"
+            onPress={() => router.push('/jual/tambah')}
+            style={({ pressed }) => [
+              styles.fab,
+              { backgroundColor: colors.lime },
+              pressed && { transform: [{ scale: 0.97 }] },
+            ]}
+          >
+            <Text style={[styles.fabPlus, { color: colors.onLime }]}>+</Text>
+            <Text style={[typography.button, { color: colors.onLime }]}>Tambah barang</Text>
+          </Pressable>
+        ) : null
+      }
+    >
+      {state.kind === 'loading' ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.muted} accessibilityLabel="Memuat lapakmu" />
+        </View>
       ) : null}
-    </View>
+
+      {state.kind === 'failed' ? (
+        <View style={[styles.gutter, styles.block]}>
+          <Notice>Lapakmu belum bisa dimuat. Pastikan HP terhubung ke server, lalu coba lagi.</Notice>
+          <Button label="Coba lagi" variant="secondary" onPress={load} />
+        </View>
+      ) : null}
+
+      {state.kind === 'not-seller' ? (
+        <View style={[styles.gutter, styles.block]}>
+          <Text style={[typography.body, { color: colors.ink }]}>
+            Punya barang layak pakai yang ingin dilepas? Buka lapak untuk memasang sampai {SLOT_LIMIT} barang.
+          </Text>
+          <View style={styles.note}>
+            <Icon name="lock" color={colors.muted} size={18} />
+            <Text style={[typography.caption, styles.noteText, { color: colors.muted }]}>
+              Kamu memilih titik awal lapak di peta. Titik itu tidak pernah terlihat oleh siapa pun; pembeli hanya
+              melihat band jarak.
+            </Text>
+          </View>
+          <Button label="Buka lapak" onPress={() => router.push('/jual/aktivasi')} />
+        </View>
+      ) : null}
+
+      {state.kind === 'seller' ? (
+        <>
+          <SlotMeter used={state.lapak.activeListingCount} />
+          <View style={[styles.note, styles.gutter, { marginTop: spacing.snug }]}>
+            <Icon name="lock" color={colors.muted} size={18} />
+            <Text style={[typography.caption, styles.noteText, { color: colors.muted }]}>
+              Titik awal lapakmu tidak pernah terlihat oleh siapa pun. Pembeli hanya melihat band jarak.
+            </Text>
+          </View>
+
+          <Text style={[typography.titleSection, styles.gutter, styles.section, { color: colors.ink }]}>Barangmu</Text>
+          {state.listings.length === 0 ? (
+            <Text style={[typography.body, styles.gutter, { color: colors.muted }]}>
+              Belum ada barang. Ketuk Tambah barang untuk memasang yang pertama.
+            </Text>
+          ) : (
+            state.listings.map((listing, index) => (
+              <MineRow
+                key={listing.id}
+                listing={listing}
+                last={index === state.listings.length - 1}
+                alt={index % 2 === 1}
+                busy={withdrawing === listing.id}
+                onWithdraw={() => confirmWithdraw(listing, state.lapak.activeListingCount)}
+              />
+            ))
+          )}
+        </>
+      ) : null}
+    </TabScreen>
   );
 }
 
@@ -215,11 +208,16 @@ function MineRow({
   const { colors } = useTheme();
   const active = listing.status === 'active';
   return (
-    <View
-      style={[
+    <Pressable
+      accessibilityRole={active ? 'button' : undefined}
+      accessibilityHint={active ? 'Buka detail barang' : undefined}
+      disabled={!active}
+      onPress={() => router.push({ pathname: '/barang/[id]', params: { id: listing.id } })}
+      style={({ pressed }) => [
         styles.mine,
         styles.gutterMargin,
         !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+        pressed && { opacity: 0.85 },
       ]}
     >
       <View style={[styles.thumb, { backgroundColor: alt ? colors.photoAlt : colors.photo }]}>
@@ -254,7 +252,7 @@ function MineRow({
           )}
         </Pressable>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
