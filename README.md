@@ -11,10 +11,9 @@ semuanya jalan di Firebase Emulator Suite dengan project `demo-jualokal` (sama d
 
 ```bash
 npm install
-npm --prefix functions install
 ```
 
-Terminal 1, backend (Auth, Firestore, Functions):
+Terminal 1, backend (Auth + Firestore):
 
 ```bash
 npm run emulators
@@ -60,7 +59,7 @@ npx eas-cli@latest build --profile development --platform android
 
 - `src/app/`: rute expo-router (onboarding, masuk/daftar, verifikasi, izin lokasi, tab).
 - `src/theme/`: token desain (terang/gelap) dari `.impeccable/design.json` dan `DESIGN.md`.
-- `src/lib/`: klien Firebase, sesi, dan panggilan ke backend.
-- `functions/`: Cloud Functions bersama (port dari server functions web). Fase 3 berisi
-  `ensureMemberProfile` dan `completeSimulatedVerification`.
-- `firestore.rules`: salinan dari repo web; jaga tetap sama.
+- `src/lib/`: klien Firebase, sesi, dan profil member (ditulis langsung ke Firestore).
+- `firestore.rules`: penjaga utama data (paket Spark, tanpa Cloud Functions; lihat MOBILE_PLAN §7).
+  Uji dengan `npm run test:rules`. Repo web harus memakai file yang sama kalau berbagi project.
+- `scripts/rules.test.mjs`: uji rules (`node --test` + `@firebase/rules-unit-testing`).

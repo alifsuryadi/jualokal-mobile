@@ -41,8 +41,7 @@ yarn-error.*
 /android
 
 # Firebase
-functions/lib/
-functions/node_modules/
+firebase-export-*/
 .emulator-data/
 *-debug.log
 .firebase/

@@ -33,7 +33,7 @@ export default function Verifikasi() {
       await verify(firstName, lastName || null);
     } catch (e) {
       setError(
-        errorCode(e) === 'functions/invalid-argument'
+        errorCode(e) === 'member/invalid-name'
           ? 'Nama depan wajib diisi, maksimal 50 huruf.'
           : friendlyAuthError(e),
       );
