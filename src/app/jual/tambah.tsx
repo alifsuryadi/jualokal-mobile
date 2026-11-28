@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { Button, Helper, Notice, Screen, ScreenTitle, TextField } from '@/components/ui';
@@ -52,6 +52,9 @@ export default function TambahBarang() {
   }, []);
 
   const busy = progress !== null || processing !== null;
+  const { width } = useWindowDimensions();
+  // Tiga kotak per baris di dalam gutter 16 dengan jarak 8.
+  const tile = Math.floor((width - spacing.gutter * 2 - spacing.tight * 2) / 3);
   const remaining = PHOTO_MAX - photos.length;
 
   /** Foto langsung dikecilkan begitu dipilih (lihat encodePhoto); yang gagal dilewati. */
@@ -82,6 +85,15 @@ export default function TambahBarang() {
       quality: 1,
     });
     if (!result.canceled) await addAssets(result.assets);
+  }
+
+  /** Satu kotak "Tambah foto" untuk dua sumber, supaya grid foto tetap jadi pusat bagian ini. */
+  function choosePhotoSource() {
+    Alert.alert('Tambah foto', undefined, [
+      { text: 'Pilih dari galeri', onPress: () => void pickFromLibrary() },
+      { text: 'Ambil dengan kamera', onPress: () => void takePhoto() },
+      { text: 'Batal', style: 'cancel' },
+    ]);
   }
 
   async function takePhoto() {
@@ -144,7 +156,7 @@ export default function TambahBarang() {
             ? 'Buka lapak dulu sebelum menambah barang.'
             : `Kelima slot sudah terpakai. Tarik salah satu barang dari etalase untuk memasang yang baru.`;
     return (
-      <Screen actions={<Button label="Kembali" variant="secondary" onPress={() => router.back()} />}>
+      <Screen onBack={() => router.back()}>
         <ScreenTitle>Tambah barang</ScreenTitle>
         <Text style={[typography.body, { color: colors.muted }]}>{message}</Text>
       </Screen>
@@ -185,6 +197,7 @@ export default function TambahBarang() {
 
   return (
     <Screen
+      onBack={() => router.back()}
       actions={
         <>
           <Button
@@ -203,17 +216,28 @@ export default function TambahBarang() {
       <ScreenTitle>Tambah barang</ScreenTitle>
 
       <View style={styles.section}>
-        <Text style={[typography.labelChip, { color: colors.ink }]}>
-          Foto ({photos.length}/{PHOTO_MAX})
-        </Text>
+        <View style={styles.groupHead}>
+          <Text style={[typography.titleSeller, { color: colors.ink }]}>Foto barang</Text>
+          <Text style={[typography.monoTag, { color: colors.muted }]}>
+            {photos.length}/{PHOTO_MAX}
+          </Text>
+        </View>
         <View style={styles.photos}>
           {photos.map((photo, index) => (
-            <View key={`${index}-${photo.preview.length}`} style={[styles.photo, { backgroundColor: colors.photo }]}>
+            <View
+              key={`${index}-${photo.preview.length}`}
+              style={[styles.photo, { width: tile, height: tile, backgroundColor: colors.photo }]}
+            >
               <Image
                 source={{ uri: `data:image/jpeg;base64,${photo.preview}` }}
                 style={styles.photoImage}
-                accessibilityLabel={`Foto ${index + 1}`}
+                accessibilityLabel={index === 0 ? 'Foto 1, sampul' : `Foto ${index + 1}`}
               />
+              {index === 0 ? (
+                <View style={[styles.cover, { backgroundColor: colors.shell }]}>
+                  <Text style={[styles.coverText, { color: colors.onShell }]}>Sampul</Text>
+                </View>
+              ) : null}
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Hapus foto ${index + 1}`}
@@ -225,24 +249,37 @@ export default function TambahBarang() {
               </Pressable>
             </View>
           ))}
-        </View>
-        {remaining > 0 ? (
-          <View style={styles.photoActions}>
-            <Button
-              label={processing ?? 'Pilih dari galeri'}
-              variant="secondary"
-              onPress={pickFromLibrary}
+          {remaining > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tambah foto dari galeri atau kamera"
+              onPress={choosePhotoSource}
               disabled={busy}
-              loading={processing !== null}
-            />
-            <Button label="Ambil dengan kamera" variant="text" onPress={takePhoto} disabled={busy} />
-          </View>
-        ) : null}
-        <Helper>
-          {errors.photos ??
-            `Minimal ${PHOTO_MIN} foto: tampak depan, belakang, dan cacat kalau ada. Foto pertama jadi sampul.`}
-        </Helper>
+              style={({ pressed }) => [
+                styles.photo,
+                styles.addTile,
+                { width: tile, height: tile, borderColor: colors.lineStrong, backgroundColor: colors.surface },
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              {processing ? (
+                <>
+                  <ActivityIndicator color={colors.muted} />
+                  <Text style={[typography.micro, styles.addText, { color: colors.muted }]}>{processing}</Text>
+                </>
+              ) : (
+                <>
+                  <Text style={[styles.addPlus, { color: colors.ink }]}>+</Text>
+                  <Text style={[typography.micro, styles.addText, { color: colors.ink }]}>Tambah foto</Text>
+                </>
+              )}
+            </Pressable>
+          ) : null}
+        </View>
+        <Helper>{errors.photos ?? `Minimal ${PHOTO_MIN} foto: tampak depan, belakang, dan cacat kalau ada.`}</Helper>
       </View>
+
+      <Text style={[typography.titleSeller, styles.groupTitle, { color: colors.ink }]}>Tentang barangnya</Text>
 
       <TextField
         label="Nama barang"
@@ -267,7 +304,8 @@ export default function TambahBarang() {
       </View>
 
       <TextField
-        label="Harga (Rp)"
+        label="Harga"
+        prefix="Rp"
         value={priceText}
         onChangeText={(text) => setPriceText(formatPriceInput(parsePriceInput(text)))}
         keyboardType="number-pad"
@@ -276,8 +314,13 @@ export default function TambahBarang() {
         hint={errors.price ?? 'Harga pas, tanpa tawar-menawar.'}
       />
 
+      <View style={styles.groupTitle}>
+        <Text style={[typography.titleSeller, { color: colors.ink }]}>Detail tambahan</Text>
+        <Helper>Opsional, tapi pembeli lebih yakin kalau cacat dan kelengkapan ditulis jujur.</Helper>
+      </View>
+
       <TextField
-        label="Cacat (opsional)"
+        label="Cacat"
         value={defects}
         onChangeText={setDefects}
         placeholder="Contoh: goresan halus di sisi kiri"
@@ -285,10 +328,10 @@ export default function TambahBarang() {
         maxLength={300}
         style={styles.multiline}
         invalid={Boolean(errors.defects)}
-        hint={errors.defects ?? 'Jujur soal cacat mengurangi klaim saat serah terima.'}
+        hint={errors.defects}
       />
       <TextField
-        label="Kelengkapan (opsional)"
+        label="Kelengkapan"
         value={included}
         onChangeText={setIncluded}
         placeholder="Contoh: dus, charger"
@@ -299,7 +342,7 @@ export default function TambahBarang() {
         hint={errors.included}
       />
       <TextField
-        label="Ukuran (opsional)"
+        label="Ukuran"
         value={size}
         onChangeText={setSize}
         placeholder="Contoh: M, lingkar dada 92 cm"
@@ -319,12 +362,24 @@ export default function TambahBarang() {
   );
 }
 
-const PHOTO_SIZE = 96;
-
 const styles = StyleSheet.create({
   section: { gap: spacing.tight },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tight },
-  photo: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: radius.thumb, overflow: 'hidden' },
+  groupHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  groupTitle: { marginTop: spacing.snug, gap: spacing.hair },
+  photo: { borderRadius: radius.thumb, overflow: 'hidden' },
+  cover: { position: 'absolute', left: 6, bottom: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10 },
+  coverText: { fontSize: 12, fontWeight: '600' },
+  addTile: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    padding: 6,
+  },
+  addPlus: { fontSize: 28, lineHeight: 30, fontWeight: '400' },
+  addText: { textAlign: 'center' },
   photoImage: { width: '100%', height: '100%' },
   remove: {
     position: 'absolute',
@@ -337,7 +392,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   removeText: { fontSize: 18, lineHeight: 20, fontWeight: '600' },
-  photoActions: { gap: spacing.hair },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tight },
   chip: {
     minHeight: 40,
