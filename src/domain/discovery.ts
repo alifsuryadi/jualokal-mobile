@@ -109,12 +109,14 @@ const round6 = (value: number) => Math.round(value * 1e6) / 1e6;
  * membocorkan posisi di dalam sel. Ini satu-satunya lokasi seller yang boleh disimpan di
  * dokumen publik.
  */
-export function snapToAreaCell(anchor: LatLng): LatLng & { cell: string } {
+export function snapToAreaCell(anchor: LatLng): LatLng & { row: number; col: number; cell: string } {
   const row = Math.floor(anchor.lat / AREA_CELL_DEG);
   const col = Math.floor(anchor.lng / AREA_CELL_DEG);
   return {
     lat: round6((row + 0.5) * AREA_CELL_DEG),
     lng: round6((col + 0.5) * AREA_CELL_DEG),
+    row,
+    col,
     cell: `${row}_${col}`,
   };
 }
