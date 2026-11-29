@@ -11,7 +11,6 @@ import {
   parsePriceInput,
   PHOTO_MAX,
   PHOTO_MIN,
-  SLOT_LIMIT,
   validateListingDraft,
   type DraftErrors,
 } from '@/domain/selling';
@@ -139,7 +138,7 @@ export default function TambahBarang() {
       const message = error instanceof Error ? error.message : '';
       setSubmitError(
         error instanceof SlotError
-          ? 'Kelima slot sudah terpakai. Tarik salah satu barang dulu.'
+          ? 'Semua slot sudah terpakai. Tarik salah satu barang dulu, atau beli slot tambahan di Lapak saya.'
           : message.startsWith('Foto')
           ? `${message} Coba foto lain.`
           : 'Barang belum bisa dipasang. Pastikan HP terhubung ke server, lalu coba lagi.',
@@ -148,7 +147,7 @@ export default function TambahBarang() {
     }
   }
 
-  if (lapak === 'loading' || lapak === 'failed' || lapak === null || lapak.activeListingCount >= SLOT_LIMIT) {
+  if (lapak === 'loading' || lapak === 'failed' || lapak === null || lapak.activeListingCount >= lapak.slotQuota) {
     const message =
       lapak === 'loading'
         ? 'Memuat lapakmu…'
@@ -156,7 +155,7 @@ export default function TambahBarang() {
           ? 'Lapakmu belum bisa dimuat. Pastikan HP terhubung ke server.'
           : lapak === null
             ? 'Buka lapak dulu sebelum menambah barang.'
-            : `Kelima slot sudah terpakai. Tarik salah satu barang dari etalase untuk memasang yang baru.`;
+            : 'Semua slot sudah terpakai. Tarik salah satu barang dari etalase, atau beli slot tambahan di Lapak saya.';
     return (
       <Screen onBack={() => router.back()}>
         <ScreenTitle>Tambah barang</ScreenTitle>
@@ -209,7 +208,7 @@ export default function TambahBarang() {
             disabled={processing !== null}
           />
           <Helper center>
-            Memakai 1 slot ({lapak.activeListingCount + 1} dari {SLOT_LIMIT}). Pembeli melihat band jarak, bukan
+            Memakai 1 slot ({lapak.activeListingCount + 1} dari {lapak.slotQuota}). Pembeli melihat band jarak, bukan
             alamatmu.
           </Helper>
         </>

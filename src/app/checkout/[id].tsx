@@ -66,6 +66,10 @@ export default function Checkout() {
           unavailable: { title: 'Barang ini sudah tidak tersedia', body: 'Mungkin sudah ditarik penjualnya.' },
           'own-listing': { title: 'Ini barangmu sendiri', body: 'Barang milikmu tidak bisa kamu beli.' },
           expired: { title: 'Waktu checkout habis', body: 'Tahan lagi untuk melanjutkan.' },
+          limit: {
+            title: 'Batas pembelian aktif tercapai',
+            body: `${error.message} Selesaikan serah terima pesanan yang sedang berjalan dulu. Batasnya naik bersama tier; lihat progresnya di Akun.`,
+          },
         };
         setPhase({ kind: 'blocked', ...copy[error.reason] });
         return;
@@ -111,6 +115,9 @@ export default function Checkout() {
       if (error instanceof CheckoutError && error.reason === 'expired') {
         holding.current = false;
         setPhase({ kind: 'expired' });
+      } else if (error instanceof CheckoutError && error.reason === 'limit') {
+        // Pembelian lain selesai dibayar selama hold ini berjalan (mis. dari HP lain).
+        setPayError(`${error.message} Selesaikan serah terima pesanan yang sedang berjalan dulu.`);
       } else if (error instanceof CheckoutError && error.reason === 'sold') {
         holding.current = false;
         setPhase({ kind: 'blocked', title: 'Barang ini sudah terjual', body: 'Coba lihat barang lain di sekitarmu.' });
@@ -160,7 +167,7 @@ export default function Checkout() {
           <Text style={[typography.caption, { color: colors.onShell }]}>Selesaikan serah terima sebelum</Text>
           <Text style={[typography.monoTagLarge, { color: colors.lime }]}>{formatDeadline(phase.deadlineMs)}</Text>
           <Text style={[typography.caption, { color: colors.onShell }]}>
-            Jadwal dan titik serah terima diatur bersama {item.lapak.publicName} lewat chat (menyusul).
+            Jadwal dan titik serah terima diatur bersama {item.lapak.publicName} di halaman transaksi.
           </Text>
         </View>
       </Screen>

@@ -9,6 +9,7 @@ import { TabScreen } from '@/components/TabScreen';
 import { Button, Notice } from '@/components/ui';
 import { formatDeadline, formatRemaining, handoverDeadlineMs } from '@/domain/checkout';
 import { finalStatusLabel } from '@/domain/handover';
+import { settleMyOrders } from '@/lib/tier';
 import { fetchMyOrders, type Order } from '@/lib/checkout';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
@@ -27,6 +28,8 @@ export default function PesananScreen() {
 
   const load = useCallback(async () => {
     try {
+      // Pesanan yang sudah berakhir dihitung ke tier dan batas pembelian (settle profil sendiri).
+      await settleMyOrders().catch(() => 0);
       const { purchases, sales } = await fetchMyOrders();
       setState({ kind: 'ready', purchases, sales, loadedAt: Date.now() });
     } catch {
