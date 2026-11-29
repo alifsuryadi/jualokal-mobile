@@ -94,6 +94,7 @@ function RootNavigator() {
           <Stack.Screen name="transaksi/[id]" />
           <Stack.Screen name="obrolan/[id]" />
           <Stack.Screen name="jadwal/[id]" />
+          <Stack.Screen name="serah-terima/[id]" />
         </Stack.Protected>
       </Stack>
     </>

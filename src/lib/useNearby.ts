@@ -27,6 +27,15 @@ export type NearbyState =
 const POSITION_TIMEOUT_MS = 12_000;
 
 export async function readPosition(): Promise<LatLng | null> {
+  const fix = await readFix();
+  return fix ? { lat: fix.lat, lng: fix.lng } : null;
+}
+
+/**
+ * Satu kali baca posisi beserta akurasinya (meter, `null` bila tidak diketahui). Bila GPS
+ * gagal, posisi terakhir sistem dipakai selama umurnya ≤ `lastKnownMaxAgeMs`.
+ */
+export async function readFix(lastKnownMaxAgeMs = 10 * 60_000): Promise<(LatLng & { accuracyM: number | null }) | null> {
   try {
     const current = await Promise.race([
       // High di fused provider memakai GPS sekaligus Wi-Fi/seluler. Balanced tidak memakai GPS,
@@ -36,12 +45,16 @@ export async function readPosition(): Promise<LatLng | null> {
       Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false }),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), POSITION_TIMEOUT_MS)),
     ]);
-    if (current) return { lat: current.coords.latitude, lng: current.coords.longitude };
+    if (current) {
+      return { lat: current.coords.latitude, lng: current.coords.longitude, accuracyM: current.coords.accuracy ?? null };
+    }
   } catch {
     // GPS mati atau gagal: coba posisi terakhir yang diketahui sistem.
   }
-  const last = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 }).catch(() => null);
-  return last ? { lat: last.coords.latitude, lng: last.coords.longitude } : null;
+  const last = await Location.getLastKnownPositionAsync({ maxAge: lastKnownMaxAgeMs }).catch(() => null);
+  return last
+    ? { lat: last.coords.latitude, lng: last.coords.longitude, accuracyM: last.coords.accuracy ?? null }
+    : null;
 }
 
 export function useNearby() {

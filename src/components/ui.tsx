@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { Icon } from './Icon';
 import { radius, spacing, touch, typography, useTheme } from '@/theme';
 
 /**
@@ -159,7 +160,8 @@ export function Helper({ children, center }: { children: ReactNode; center?: boo
 type ButtonProps = {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'secondary' | 'text';
+  /** `warn`: tombol teks amber dengan ikon peringatan untuk jalur masalah (DESIGN.md). */
+  variant?: 'primary' | 'secondary' | 'text' | 'warn';
   disabled?: boolean;
   loading?: boolean;
   accessibilityHint?: string;
@@ -178,7 +180,9 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
         : dark
           ? colors.onLime
           : colors.onShell
-      : variant === 'text'
+      : variant === 'warn'
+        ? colors.warnInk
+        : variant === 'text'
         ? dark
           ? colors.lime
           : colors.shell
@@ -194,7 +198,7 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
       disabled={inactive}
       onPress={onPress}
       style={({ pressed }) => [
-        variant === 'text' ? styles.textButton : styles.button,
+        variant === 'text' || variant === 'warn' ? styles.textButton : styles.button,
         { backgroundColor: fill },
         variant === 'secondary' && { borderWidth: 1, borderColor: colors.lineStrong },
         variant === 'primary' && inactive && { borderWidth: 1, borderColor: colors.lineStrong, borderStyle: 'dashed' },
@@ -202,7 +206,15 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
       ]}
     >
       {loading ? <ActivityIndicator color={textColor} /> : null}
-      <Text style={[variant === 'text' ? typography.labelChip : typography.button, { color: textColor }]}>{label}</Text>
+      {variant === 'warn' && !loading ? <Icon name="alert" color={textColor} size={18} /> : null}
+      <Text
+        style={[
+          variant === 'text' ? typography.labelChip : variant === 'warn' ? styles.warnLabel : typography.button,
+          { color: textColor },
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -325,6 +337,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.tight,
   },
+  warnLabel: { fontSize: 15, fontWeight: '600', lineHeight: 20 },
   field: { gap: 6 },
   input: {
     minHeight: 50,
