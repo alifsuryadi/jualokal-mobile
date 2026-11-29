@@ -130,7 +130,7 @@ dari server functions ke API ini.
 | 5. Beli ✅ | Peta, daftar, detail (preview seller lewat kartu di detail) | Discovery nyata di HP |
 | 6. Jual ✅ | Aktivasi seller (titik awal privat), tambah barang dengan 3–5 foto, tarik barang, kuota 5 slot (payout, pindah titik, edit barang belum) | Seller bisa posting dari HP |
 | 7. Bayar ✅ | Checkout hold 5 menit, pembayaran simulasi, fee 2% pembeli, daftar pesanan | Transaksi simulasi end-to-end |
-| 8. Transaksi | Quick chat, jadwal, deadline 3 hari, presence check, konfirmasi | Alur sukses + mismatch |
+| 8. Transaksi (bagian 1 ✅) | Bagian 1: quick chat per pesanan (filter nomor HP/rekening/link/alamat sebagai pencegah, rules menahan deret angka ≥10 dan link), jadwal serah terima (penjual usul titik umum dekat area lapak + jendela 1 jam 07.00–22.00 WIB sebelum batas; pembeli terima/minta ubah), realtime hanya saat app terbuka, tanpa notifikasi push. Bagian 2: presence check, konfirmasi, mismatch | Alur sukses + mismatch |
 | 9. Tier & revenue | Tier basic/verified/trusted, beli slot | Aturan bisnis aktif |
 | 10. Rilis | Polish, impeccable `audit`, APK release dibangun lokal, dibagikan langsung ke tim | APK uji |
 
