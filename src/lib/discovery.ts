@@ -47,6 +47,8 @@ export type ListingDetail = NearbyListing & {
   defects: string | null;
   included: string | null;
   size: string | null;
+  holdBuyerId: string | null;
+  holdStartedAtMs: number | null;
 };
 
 export type DetailResult = { kind: 'found'; listing: ListingDetail; lapak: Lapak } | { kind: 'unavailable' };
@@ -67,6 +69,8 @@ type ListingDoc = {
   defects?: string | null;
   included?: string | null;
   size?: string | null;
+  hold_buyer_id?: string | null;
+  hold_started_at?: Timestamp | null;
 };
 
 type LapakDoc = {
@@ -168,6 +172,8 @@ export function fetchListingDetail(listingId: string): Promise<DetailResult> {
             defects: data.defects ?? null,
             included: data.included ?? null,
             size: data.size ?? null,
+            holdBuyerId: data.hold_buyer_id ?? null,
+            holdStartedAtMs: data.hold_started_at?.toMillis() ?? null,
           },
           lapak: toLapak(lapakSnap.id, lapakSnap.data() as LapakDoc),
         };

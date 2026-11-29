@@ -19,6 +19,7 @@ import { SKETCHES } from '@/components/ListingImage';
 import { ActionBar, BackButton, Button, Helper, Notice } from '@/components/ui';
 import { categoryLabel, conditionLabel, isCategoryId, isDistanceBand, sellerInitials } from '@/domain/discovery';
 import { fetchListingDetail, type DetailResult } from '@/lib/discovery';
+import { claimability } from '@/domain/checkout';
 import { fetchListingPhoto } from '@/lib/selling';
 import { useSession } from '@/lib/session';
 import { radius, spacing, typography, useTheme } from '@/theme';
@@ -44,12 +45,16 @@ export default function DetailBarang() {
   const { member } = useSession();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [retrying, setRetrying] = useState(false);
+  const [loadedAt, setLoadedAt] = useState(0);
   // Latar status bar baru muncul setelah foto terlewati, supaya foto tetap penuh sampai atas.
   const [pastPhoto, setPastPhoto] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setState(await fetchListingDetail(String(id)));
+      const result = await fetchListingDetail(String(id));
+      // Waktu baca dipakai untuk menilai hold (bukan Date.now() saat render).
+      setLoadedAt(Date.now());
+      setState(result);
     } catch {
       setState({ kind: 'failed' });
     }
@@ -101,6 +106,14 @@ export default function DetailBarang() {
 
   const { listing, lapak } = state;
   const isMine = member?.id === listing.sellerId;
+  const claim = claimability({
+    status: listing.status,
+    sellerId: listing.sellerId,
+    viewerId: member?.id ?? '',
+    hold: { buyerId: listing.holdBuyerId, startedAtMs: listing.holdStartedAtMs },
+    nowMs: loadedAt,
+  });
+  const heldByOther = claim.kind === 'held-by-other';
   const firstName = lapak.publicName.split(/\s+/)[0];
   const condition = conditionLabel(listing.conditionId);
   const facts = [
@@ -177,7 +190,12 @@ export default function DetailBarang() {
       {pastPhoto ? (
         // Setelah foto terlewati: bilah ringkas dengan judul, supaya tombol kembali tidak
         // melayang di atas kartu penjual.
-        <View style={[styles.compactBar, { paddingTop: insets.top, backgroundColor: colors.canvas, borderBottomColor: colors.line }]}>
+        <View
+          style={[
+            styles.compactBar,
+            { paddingTop: insets.top, backgroundColor: colors.canvas, borderBottomColor: colors.line },
+          ]}
+        >
           <Text numberOfLines={1} style={[typography.navTitle, styles.compactTitle, { color: colors.ink }]}>
             {listing.title}
           </Text>
@@ -191,11 +209,19 @@ export default function DetailBarang() {
             <Button label="Kembali ke Lapak saya" variant="secondary" onPress={() => router.back()} />
             <Helper center>Ini barangmu. Begini tampilannya untuk tetangga.</Helper>
           </>
+        ) : heldByOther ? (
+          <>
+            <Button label="Sedang di-checkout pembeli lain" disabled />
+            <Helper center>Kalau pembeli itu tidak membayar, barang ini tersedia lagi dalam beberapa menit.</Helper>
+          </>
         ) : (
           <>
-            <Button label={`Beli ${formatPriceFull(listing.priceIdr)}`} disabled />
+            <Button
+              label={`Beli ${formatPriceFull(listing.priceIdr)}`}
+              onPress={() => router.push({ pathname: '/checkout/[id]', params: { id: listing.id } })}
+            />
             <Helper center>
-              Pembelian menyusul di versi berikutnya. Chat dengan {firstName} terbuka setelah kamu membayar.
+              Barang ditahan 5 menit untukmu. Chat dengan {firstName} terbuka setelah kamu membayar.
             </Helper>
           </>
         )}
@@ -324,7 +350,12 @@ const styles = StyleSheet.create({
     right: 0,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  compactTitle: { height: 60, lineHeight: 60, paddingLeft: spacing.gutter + 44 + spacing.snug, paddingRight: spacing.gutter },
+  compactTitle: {
+    height: 60,
+    lineHeight: 60,
+    paddingLeft: spacing.gutter + 44 + spacing.snug,
+    paddingRight: spacing.gutter,
+  },
   stateBody: { paddingHorizontal: spacing.gutter, gap: spacing.snug },
   sketch: {
     position: 'absolute',

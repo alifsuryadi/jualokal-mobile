@@ -1,19 +1,166 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { formatPriceFull } from '@/components/beranda/ItemCard';
 import { EmptyState } from '@/components/EmptyState';
+import { ListingImage } from '@/components/ListingImage';
 import { TabScreen } from '@/components/TabScreen';
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
+import { formatDeadline, formatRemaining, handoverDeadlineMs } from '@/domain/checkout';
+import { fetchMyOrders, type Order } from '@/lib/checkout';
+import { radius, spacing, typography, useTheme } from '@/theme';
 
-/** Pesanan: belum ada checkout (fase 7), jadi yang tampil keadaan kosong yang mengarahkan. */
+/**
+ * Pesanan: pembelian dan penjualan yang sudah dibayar (simulasi), masing-masing dengan batas
+ * serah terima 3 hari sejak pembayaran. Jadwal, chat, dan konfirmasi serah terima di fase 8.
+ */
+
+type State =
+  { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; purchases: Order[]; sales: Order[]; loadedAt: number };
+
 export default function PesananScreen() {
+  const { colors } = useTheme();
+  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const { purchases, sales } = await fetchMyOrders();
+      setState({ kind: 'ready', purchases, sales, loadedAt: Date.now() });
+    } catch {
+      setState({ kind: 'failed' });
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
+  const empty = state.kind === 'ready' && state.purchases.length === 0 && state.sales.length === 0;
+
   return (
-    <TabScreen title="Pesanan">
-      <EmptyState
-        sketch="handbag"
-        title="Belum ada pesanan"
-        body="Barang yang kamu beli dan pesanan dari pembeli lapakmu muncul di sini, lengkap dengan jadwal serah terima."
-        action={<Button label="Cari barang di Beranda" onPress={() => router.navigate('/')} />}
-      />
+    <TabScreen
+      title="Pesanan"
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.muted} />}
+    >
+      {state.kind === 'loading' ? (
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.muted} accessibilityLabel="Memuat pesanan" />
+        </View>
+      ) : null}
+
+      {state.kind === 'failed' ? (
+        <View style={styles.block}>
+          <Notice>Pesanan belum bisa dimuat. Pastikan HP terhubung ke server, lalu coba lagi.</Notice>
+          <Button label="Coba lagi" variant="secondary" onPress={load} />
+        </View>
+      ) : null}
+
+      {empty ? (
+        <EmptyState
+          sketch="handbag"
+          title="Belum ada pesanan"
+          body="Barang yang kamu beli dan pesanan dari pembeli lapakmu muncul di sini, lengkap dengan batas serah terima."
+          action={<Button label="Cari barang di Beranda" onPress={() => router.navigate('/')} />}
+        />
+      ) : null}
+
+      {state.kind === 'ready' && !empty ? (
+        <>
+          <Section
+            title="Pembelian"
+            orders={state.purchases}
+            now={state.loadedAt}
+            empty="Belum ada barang yang kamu beli."
+          />
+          <Section title="Penjualan" orders={state.sales} now={state.loadedAt} empty="Belum ada pembeli di lapakmu." />
+        </>
+      ) : null}
     </TabScreen>
   );
 }
+
+function Section({ title, orders, now, empty }: { title: string; orders: Order[]; now: number; empty: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.section}>
+      <Text style={[typography.titleSection, styles.gutter, { color: colors.ink }]}>{title}</Text>
+      {orders.length === 0 ? (
+        <Text style={[typography.body, styles.gutter, { color: colors.muted }]}>{empty}</Text>
+      ) : (
+        orders.map((order, index) => (
+          <OrderRow key={order.id} order={order} now={now} last={index === orders.length - 1} />
+        ))
+      )}
+    </View>
+  );
+}
+
+function OrderRow({ order, now, last }: { order: Order; now: number; last: boolean }) {
+  const { colors } = useTheme();
+  const deadline = handoverDeadlineMs(order.paidAtMs);
+  const remaining = deadline - now;
+  const late = remaining <= 0;
+  const buyer = order.role === 'buyer';
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${order.title}, ${formatPriceFull(buyer ? order.totalIdr : order.priceIdr)}, ${
+        buyer ? `dari ${order.sellerPublicName}` : `untuk ${order.buyerPublicName}`
+      }, serah terima sebelum ${formatDeadline(deadline)}`}
+      style={[styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }]}
+    >
+      <View style={[styles.thumb, { backgroundColor: colors.photo }]}>
+        <ListingImage thumb={order.thumb} photoKeys={order.photoKeys} />
+      </View>
+      <View style={styles.rowText}>
+        <Text style={[typography.body, { color: colors.ink }]} numberOfLines={2}>
+          {order.title}
+        </Text>
+        <Text style={[typography.caption, { color: colors.muted }]}>
+          {buyer ? `dari ${order.sellerPublicName}` : `untuk ${order.buyerPublicName}`}
+        </Text>
+        <Text style={[typography.monoPrice, { fontSize: 15, color: colors.ink }]}>
+          {formatPriceFull(buyer ? order.totalIdr : order.priceIdr)}
+        </Text>
+        {/* Batas waktu = forest (uang dan waktu); lewat batas = amber. */}
+        <View style={[styles.deadline, { backgroundColor: late ? colors.warnBg : colors.shell }]}>
+          <Text style={[typography.micro, { color: late ? colors.warnInk : colors.onShell }]}>
+            Serah terima sebelum {formatDeadline(deadline)}
+          </Text>
+          <Text style={[typography.monoTag, { color: late ? colors.warnInk : colors.lime }]}>
+            {formatRemaining(remaining)}
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { paddingVertical: spacing.section * 2, alignItems: 'center' },
+  block: { paddingHorizontal: spacing.gutter, paddingTop: spacing.section, gap: spacing.snug },
+  gutter: { paddingHorizontal: spacing.gutter },
+  section: { marginTop: spacing.section, gap: spacing.tight },
+  row: { flexDirection: 'row', gap: spacing.snug, paddingVertical: spacing.snug, marginHorizontal: spacing.gutter },
+  thumb: { width: 72, height: 72, borderRadius: radius.thumb, overflow: 'hidden' },
+  rowText: { flex: 1, gap: 2 },
+  deadline: {
+    marginTop: spacing.hair,
+    alignSelf: 'flex-start',
+    borderRadius: radius.cell,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 2,
+  },
+});

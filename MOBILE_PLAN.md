@@ -129,7 +129,7 @@ dari server functions ke API ini.
 | 4. Data & rules (Spark) ✅ | Pindahkan Functions akun ke client + rules, `src/domain/`, skrip seed emulator, rules untuk seller/listing/discovery | Tanpa Cloud Functions, semua Rp0 |
 | 5. Beli ✅ | Peta, daftar, detail (preview seller lewat kartu di detail) | Discovery nyata di HP |
 | 6. Jual ✅ | Aktivasi seller (titik awal privat), tambah barang dengan 3–5 foto, tarik barang, kuota 5 slot (payout, pindah titik, edit barang belum) | Seller bisa posting dari HP |
-| 7. Bayar | Checkout hold, pembayaran simulasi, fee | Transaksi simulasi end-to-end |
+| 7. Bayar ✅ | Checkout hold 5 menit, pembayaran simulasi, fee 2% pembeli, daftar pesanan | Transaksi simulasi end-to-end |
 | 8. Transaksi | Quick chat, jadwal, deadline 3 hari, presence check, konfirmasi | Alur sukses + mismatch |
 | 9. Tier & revenue | Tier basic/verified/trusted, beli slot | Aturan bisnis aktif |
 | 10. Rilis | Polish, impeccable `audit`, APK release dibangun lokal, dibagikan langsung ke tim | APK uji |
@@ -189,11 +189,17 @@ dari server functions ke API ini.
   - APK dibangun lokal dan dibagikan langsung (tanpa Play Console). iOS tidak dikejar.
   - Selama develop tetap memakai emulator. Project Spark dibuat menjelang uji tim atau demo.
 
+- **Checkout (diputuskan 2026-11-29):** hold 5 menit dihitung dari waktu server, biaya layanan
+  **2% ditanggung pembeli** (dibulatkan ke rupiah terdekat), pembayaran **simulasi**, dan batas
+  serah terima **3 hari sejak pembayaran berhasil**. Pesanan disimpan di `orders/{listingId}`,
+  jadi satu barang tidak bisa terjual dua kali. Tanpa server, beberapa aturan belum bisa dipaksa:
+  satu hold per pembeli, batas jumlah pembelian aktif, dan pola lepas lalu tahan lagi berulang.
+
 **Masih terbuka:**
 1. Siapa yang membuat project Firebase Spark, dan kapan (cukup menjelang uji tim)?
-2. **Fee transaksi** (hanya angka simulasi): berapa %, dan siapa yang membayar?
+2. ~~Fee transaksi~~ → diputuskan: 2% ditanggung pembeli (simulasi).
 3. **Tier & slot:** syarat naik tier, kuota listing per tier, harga slot tambahan.
-4. **3 hari:** dihitung dari kapan?
+4. ~~3 hari~~ → diputuskan: sejak pembayaran berhasil.
 5. **Deadline & lingkup:** kapan app harus bisa didemokan, fitur mana yang wajib di versi pertama?
 
 ---

@@ -8,7 +8,7 @@ import { ListingImage } from '@/components/ListingImage';
 import { TabScreen } from '@/components/TabScreen';
 import { Button, Notice } from '@/components/ui';
 import { SLOT_LIMIT } from '@/domain/selling';
-import { fetchMyLapak, fetchMyListings, withdrawListing, type MyLapak, type MyListing } from '@/lib/selling';
+import { fetchMyLapak, fetchMyListings, HeldError, withdrawListing, type MyLapak, type MyListing } from '@/lib/selling';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
 /**
@@ -49,7 +49,7 @@ export default function LapakScreen() {
     }, [load]),
   );
 
-  function confirmWithdraw(listing: MyListing, activeCount: number) {
+  function confirmWithdraw(listing: MyListing) {
     Alert.alert('Tarik dari etalase?', `"${listing.title}" tidak lagi tampil untuk tetangga dan slotnya kembali.`, [
       { text: 'Batal', style: 'cancel' },
       {
@@ -58,11 +58,13 @@ export default function LapakScreen() {
         onPress: async () => {
           setWithdrawing(listing.id);
           try {
-            await withdrawListing(listing.id, activeCount);
-          } catch {
+            await withdrawListing(listing.id);
+          } catch (error) {
             Alert.alert(
               'Belum berhasil',
-              'Barang belum bisa ditarik. Pastikan HP terhubung ke server, lalu coba lagi.',
+              error instanceof HeldError
+                ? 'Seorang pembeli sedang checkout barang ini. Coba lagi setelah 5 menit.'
+                : 'Barang belum bisa ditarik. Pastikan HP terhubung ke server, lalu coba lagi.',
             );
           }
           setWithdrawing(null);
@@ -146,7 +148,7 @@ export default function LapakScreen() {
                 last={index === state.listings.length - 1}
                 alt={index % 2 === 1}
                 busy={withdrawing === listing.id}
-                onWithdraw={() => confirmWithdraw(listing, state.lapak.activeListingCount)}
+                onWithdraw={() => confirmWithdraw(listing)}
               />
             ))
           )}
@@ -207,6 +209,15 @@ function MineRow({
 }) {
   const { colors } = useTheme();
   const active = listing.status === 'active';
+  // Status pills (DESIGN.md): tampil (hijau), ditahan checkout (amber), terjual/ditarik (krem).
+  const pill =
+    listing.inCheckout && active
+      ? { label: 'Sedang di-checkout pembeli', bg: colors.warnBg, ink: colors.warnInk }
+      : active
+        ? { label: 'Tampil untuk tetangga', bg: colors.okBg, ink: colors.okInk }
+        : listing.status === 'sold'
+          ? { label: 'Terjual, tidak memakai slot', bg: colors.bed, ink: colors.muted }
+          : { label: 'Ditarik, tidak memakai slot', bg: colors.bed, ink: colors.muted };
   return (
     <Pressable
       accessibilityRole={active ? 'button' : undefined}
@@ -230,13 +241,11 @@ function MineRow({
         <Text style={[typography.monoPrice, { fontSize: 15, color: colors.ink }]}>
           {formatPriceFull(listing.priceIdr)}
         </Text>
-        <View style={[styles.pill, { backgroundColor: active ? colors.okBg : colors.bed }]}>
-          <Text style={[styles.pillText, { color: active ? colors.okInk : colors.muted }]}>
-            {active ? 'Tampil untuk tetangga' : 'Ditarik, tidak memakai slot'}
-          </Text>
+        <View style={[styles.pill, { backgroundColor: pill.bg }]}>
+          <Text style={[styles.pillText, { color: pill.ink }]}>{pill.label}</Text>
         </View>
       </View>
-      {active ? (
+      {active && !listing.inCheckout ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Tarik ${listing.title} dari etalase`}
