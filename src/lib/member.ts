@@ -86,12 +86,19 @@ const REVOKED_CODES = new Set([
   'auth/user-disabled',
   'auth/user-not-found',
   'auth/invalid-user-token',
+  'auth/invalid-refresh-token',
 ]);
 
 function toMemberError(error: unknown): MemberError {
   if (error instanceof MemberError) return error;
   const code = errorCode(error);
   if (REVOKED_CODES.has(code)) return new MemberError('member/session-revoked', 'Sesi tidak berlaku lagi.');
+  // Firestore SDK kadang membungkus kegagalan refresh token sebagai "INTERNAL ASSERTION FAILED"
+  // tanpa kode; kodenya hanya ada di pesan.
+  const message = error instanceof Error ? error.message : '';
+  if ([...REVOKED_CODES].some((revoked) => revoked.startsWith('auth/') && message.includes(revoked))) {
+    return new MemberError('member/session-revoked', 'Sesi tidak berlaku lagi.');
+  }
   if (UNAVAILABLE_CODES.has(code)) return new MemberError('member/unavailable', 'Server tidak terjangkau.');
   return new MemberError('member/internal', code || 'Galat tidak dikenal.');
 }
@@ -177,8 +184,21 @@ function toCurrentMember(user: { id: string; email: string }, profile: MemberPro
 }
 
 /** Pengganti `getCurrentMember` web: memuat profil, membuatnya kalau belum ada. */
+/**
+ * Sesi tersimpan bisa sudah tidak berlaku (akun dihapus, sandi diganti di web, data emulator
+ * di-reset). Token diperbarui paksa dulu supaya hal itu ketahuan sebagai `session-revoked`
+ * (kembali ke layar Masuk), bukan sebagai galat Firestore yang membuat app tertahan di layar
+ * "Belum bisa terhubung". Tanpa jaringan, galatnya tetap `unavailable`.
+ */
+async function ensureFreshToken() {
+  const user = auth.currentUser;
+  if (!user) throw new MemberError('member/session-revoked', 'Sesi tidak ditemukan.');
+  await user.getIdToken(true);
+}
+
 export function ensureMemberProfile(): Promise<CurrentMember> {
   return withTimeout(async () => {
+    await ensureFreshToken();
     const user = requireUser();
     return toCurrentMember(user, await loadOrCreateMemberProfile(user.id));
   });
