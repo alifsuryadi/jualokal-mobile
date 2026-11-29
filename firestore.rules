@@ -24,6 +24,11 @@ rules_version = '2';
 //   simulasi = satu tulisan berisi `orders/{listingId}` (id = listing, jadi tidak bisa terjual
 //   dua kali), listing jadi `sold`, dan slot lapak seller berkurang satu. Ketiganya saling
 //   mensyaratkan. Biaya layanan 2% = floor((harga × 2 + 50) / 100), sama dengan app.
+// - Chat dan jadwal (feat/chat-jadwal): pesan di `orders/{id}/messages` hanya untuk pembeli
+//   dan penjual, tidak bisa diubah atau dihapus. Pengaman di sini SENGAJA lebih sempit dari
+//   filter app (deret angka ≥ 10 dan http/www). Penjual mengusulkan jadwal (titik umum dekat
+//   lapaknya, jendela 1 jam di jam bulat 07.00–21.00 WIB, sebelum batas 3 hari); pembeli
+//   menerima atau minta ubah.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -222,6 +227,66 @@ service cloud.firestore {
         && getAfter(path('listings', orderId)).data.status == 'sold';
     }
 
+    // ---- Chat dan jadwal ---------------------------------------------------------
+
+    function isParty(order) {
+      return signedIn() && (order.buyer_id == request.auth.uid || order.seller_id == request.auth.uid);
+    }
+
+    function isNewMessage(order) {
+      let d = request.resource.data;
+      return isParty(order)
+        && d.keys().hasOnly(['sender_id', 'text', 'created_at'])
+        && d.keys().hasAll(['sender_id', 'text', 'created_at'])
+        && d.sender_id == request.auth.uid
+        && d.text is string && d.text.size() >= 1 && d.text.size() <= 500 && d.text == d.text.trim()
+        && d.created_at == request.time
+        && !d.text.matches('(?s).*[0-9]{10,}.*')
+        && !d.text.lower().matches('(?s).*(https?://|www[.]).*');
+    }
+
+    function wibHourOf(t) {
+      return (t.hours() + 7) % 24;
+    }
+
+    function isProposal() {
+      let r = resource.data;
+      let d = request.resource.data;
+      let lapak = get(path('lapak', r.seller_id)).data;
+      let start = d.schedule_start_at;
+      return request.auth.uid == r.seller_id
+        && r.status == 'paid'
+        && d.diff(r).affectedKeys().hasOnly([
+          'schedule_status', 'schedule_point_name', 'schedule_lat', 'schedule_lng',
+          'schedule_start_at', 'schedule_updated_at'])
+        && d.schedule_status == 'proposed'
+        && d.schedule_point_name is string
+        && d.schedule_point_name.size() >= 3 && d.schedule_point_name.size() <= 80
+        && d.schedule_point_name == d.schedule_point_name.trim()
+        && d.schedule_lat is number && d.schedule_lng is number
+        // Titik umum di sekitar lapak (±0,1° ≈ 11 km), bukan sembarang tempat.
+        && math.abs(d.schedule_lat - lapak.area_lat) < 0.1
+        && math.abs(d.schedule_lng - lapak.area_lng) < 0.1
+        && start is timestamp
+        && start > request.time
+        && start + duration.value(1, 'h') <= r.paid_at + duration.value(3, 'd')
+        && start.minutes() == 0 && start.seconds() == 0
+        && wibHourOf(start) >= 7 && wibHourOf(start) <= 21
+        && d.schedule_updated_at == request.time;
+    }
+
+    function isScheduleResponse() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return request.auth.uid == r.buyer_id
+        && r.status == 'paid'
+        && r.get('schedule_status', 'none') == 'proposed'
+        && r.schedule_start_at > request.time
+        && d.diff(r).affectedKeys().hasOnly(['schedule_status', 'schedule_updated_at'])
+        && d.schedule_status in ['accepted', 'change_requested']
+        && d.schedule_updated_at == request.time;
+    }
+
     function isNewListing(listingId) {
       let d = request.resource.data;
       let uid = request.auth.uid;
@@ -379,7 +444,14 @@ service cloud.firestore {
       allow get, list: if signedIn()
         && (resource.data.buyer_id == request.auth.uid || resource.data.seller_id == request.auth.uid);
       allow create: if signedIn() && isNewOrder(orderId);
-      allow update, delete: if false;
+      allow update: if signedIn() && (isProposal() || isScheduleResponse());
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isParty(get(path('orders', orderId)).data);
+        allow create: if isNewMessage(get(path('orders', orderId)).data);
+        allow update, delete: if false;
+      }
     }
 
     match /{document=**} {
