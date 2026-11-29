@@ -131,7 +131,7 @@ dari server functions ke API ini.
 | 6. Jual ✅ | Aktivasi seller (titik awal privat), tambah barang dengan 3–5 foto, tarik barang, kuota 5 slot (payout, pindah titik, edit barang belum) | Seller bisa posting dari HP |
 | 7. Bayar ✅ | Checkout hold 5 menit, pembayaran simulasi, fee 2% pembeli, daftar pesanan | Transaksi simulasi end-to-end |
 | 8. Transaksi ✅ | Bagian 1: quick chat per pesanan (filter nomor HP/rekening/link/alamat sebagai pencegah, rules menahan deret angka ≥10 dan link), jadwal serah terima (penjual usul titik umum dekat area lapak + jendela 1 jam 07.00–22.00 WIB sebelum batas; pembeli terima/minta ubah), realtime hanya saat app terbuka, tanpa notifikasi push. Bagian 2: Purchase Snapshot (cacat, kelengkapan, ukuran, jumlah foto) ikut tersimpan di pesanan; cek kehadiran 100 m mulai 15 menit sebelum sampai 15 menit setelah jendela (jarak dihitung HP, yang disimpan hanya jarak, akurasi, dan waktu); pembeli periksa barang lalu terima atau klaim tidak sesuai (5 alasan + penjelasan), penjual menyerahkan (transaksi selesai, uang simulasi diteruskan) atau menjawab klaim (akui = refund simulasi, bantah = ditinjau). Bila jendela habis sebelum keduanya hadir, penjual mengusulkan jadwal baru dan kehadiran lama dihapus. Rules order berubah (pesanan baru wajib membawa snapshot): klien web dan APK lama tidak bisa membayar setelah rules ini dipasang. Belum: no-show dan strike, jalur barang palsu, foto bukti klaim, pasang ulang barang setelah refund | Alur sukses + mismatch |
-| 9. Tier & revenue | Tier basic/verified/trusted, beli slot | Aturan bisnis aktif |
+| 9. Tier & revenue ✅ | Tier Basic/Verified/Trusted dari serah terima selesai dengan orang berbeda, kuota slot per tier, batas pembelian berjalan per tier, beli slot tambahan (simulasi), tangga tier di Akun, tier penjual di Trust Summary. Rules bayar berubah lagi (profil pembeli ikut ditulis): klien web dan APK lama tidak bisa membayar setelah rules ini dipasang | Aturan bisnis aktif |
 | 10. Rilis | Polish, impeccable `audit`, APK release dibangun lokal, dibagikan langsung ke tim | APK uji |
 
 ---
@@ -195,10 +195,19 @@ dari server functions ke API ini.
   jadi satu barang tidak bisa terjual dua kali. Tanpa server, beberapa aturan belum bisa dipaksa:
   satu hold per pembeli, batas jumlah pembelian aktif, dan pola lepas lalu tahan lagi berulang.
 
+- **Tier dan slot (diputuskan 2026-11-29):** satu tier per anggota, dihitung dari serah terima
+  yang selesai sebagai pembeli maupun penjual. Basic → **Verified** (3 serah terima dengan ≥ 3
+  orang berbeda) → **Trusted** (10 serah terima dengan ≥ 5 orang berbeda). Kuota barang aktif
+  **5 / 10 / 20**, batas pembelian berjalan **1 / 3 / 5**. Slot tambahan **permanen Rp5.000**
+  per slot, maksimal +5 (simulasi, bukti di `slot_purchases`). Tanpa server, tiap anggota
+  men-settle profilnya sendiri setelah pesanan berakhir (penanda `settled_<peran>` di pesanan);
+  pesanan yang macet lewat batas 3 hari bisa dilepas pembeli dari hitungan pembelian berjalan.
+  Belum: penurunan tier karena strike atau sengketa (Buyer Tier Reset).
+
 **Masih terbuka:**
 1. Siapa yang membuat project Firebase Spark, dan kapan (cukup menjelang uji tim)?
 2. ~~Fee transaksi~~ → diputuskan: 2% ditanggung pembeli (simulasi).
-3. **Tier & slot:** syarat naik tier, kuota listing per tier, harga slot tambahan.
+3. ~~Tier & slot~~ → diputuskan: lihat "Tier dan slot" di atas.
 4. ~~3 hari~~ → diputuskan: sejak pembayaran berhasil.
 5. **Deadline & lingkup:** kapan app harus bisa didemokan, fitur mana yang wajib di versi pertama?
 
