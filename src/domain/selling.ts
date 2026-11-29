@@ -10,7 +10,8 @@
  * dihitung pemanggil dengan `snapToAreaCell` dari discovery.ts.
  */
 
-export const SLOT_LIMIT = 5;
+/** Kuota tier Basic. Kuota sebenarnya mengikuti tier + slot tambahan (src/domain/tier.ts). */
+export const BASIC_SLOT_LIMIT = 5;
 export const PHOTO_MIN = 3;
 export const PHOTO_MAX = 5;
 export const TITLE_MIN = 3;

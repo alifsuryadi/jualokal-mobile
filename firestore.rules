@@ -15,10 +15,13 @@ rules_version = '2';
 //   tidak pernah Home Anchor.
 // - Jual (feat/jual): titik awal seller disimpan di `seller_anchors/{uid}`, hanya bisa
 //   dibaca pemiliknya dan hanya dibuat sekali. Lapak publik memakai indeks sel grid
-//   (bilangan bulat) dan rules memastikan titik publik adalah tengah sel. Kuota 5 slot
-//   dijaga counter `active_listing_count` di lapak yang wajib berubah dalam batch yang
+//   (bilangan bulat) dan rules memastikan titik publik adalah tengah sel. Kuota slot
+//   (tier 5/10/20 + slot tambahan berbayar) dijaga counter `active_listing_count` di lapak yang wajib berubah dalam batch yang
 //   sama dengan listing yang dihitung (`last_listing_id`). Foto listing 3–5 dokumen
 //   `listing_photos/{listingId}_{i}`; thumbnail kecil ada di dokumen listing.
+// - Tier (feat/tier-slot): tier dihitung dari serah terima selesai + partner berbeda di
+//   profil. Bayar menaikkan `active_purchase_count` (batas 1/3/5); tiap pihak men-settle
+//   profilnya sendiri setelah pesanan berakhir, ditandai `settled_<peran>` di pesanan.
 // - Checkout (feat/checkout): pembeli menahan listing 5 menit (`hold_buyer_id`,
 //   `hold_started_at` = waktu server; hold kedaluwarsa otomatis dianggap tersedia). Bayar
 //   simulasi = satu tulisan berisi `orders/{listingId}` (id = listing, jadi tidak bisa terjual
@@ -62,6 +65,24 @@ service cloud.firestore {
         && d.lat is number && d.lat >= -90 && d.lat <= 90
         && d.lng is number && d.lng >= -180 && d.lng <= 180
         && d.created_at == request.time;
+    }
+
+    // ---- Tier (MOBILE_PLAN §7) -----------------------------------------------------
+    // Basic → Verified (3 serah terima, ≥ 3 orang) → Trusted (10 serah terima, ≥ 5 orang).
+    // Field baru memakai default karena profil dan lapak lama belum memilikinya.
+
+    function tierRank(p) {
+      let h = p.get('successful_handover_count', 0);
+      let n = p.get('partner_ids', []).size();
+      return h >= 10 && n >= 5 ? 2 : (h >= 3 && n >= 3 ? 1 : 0);
+    }
+
+    function slotQuotaOf(p, lapak) {
+      return [5, 10, 20][tierRank(p)] + lapak.get('extra_slots', 0);
+    }
+
+    function purchaseLimitOf(p) {
+      return [1, 3, 5][tierRank(p)];
     }
 
     function publicNameOf(p) {
@@ -110,7 +131,7 @@ service cloud.firestore {
         && listingId is string
         && (
           (after.active_listing_count == before.active_listing_count + 1
-            && after.active_listing_count <= 5
+            && after.active_listing_count <= slotQuotaOf(get(path('member_profiles', sellerId)).data, before)
             && !exists(path('listings', listingId))
             && getAfter(path('listings', listingId)).data.status == 'active'
             && getAfter(path('listings', listingId)).data.seller_id == sellerId)
@@ -121,6 +142,44 @@ service cloud.firestore {
             && getAfter(path('listings', listingId)).data.status == 'withdrawn'
             && getAfter(path('listings', listingId)).data.seller_id == sellerId)
         );
+    }
+
+    // Slot tambahan permanen (Rp5.000, simulasi), maks. +5, bersama bukti `slot_purchases`.
+    function isSlotPurchase(sellerId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let n = after.get('extra_slots', 0);
+      return after.diff(before).affectedKeys().hasOnly(['extra_slots', 'updated_at'])
+        && n == before.get('extra_slots', 0) + 1
+        && n <= 5
+        && !exists(path('slot_purchases', sellerId + '_' + string(n)))
+        && existsAfter(path('slot_purchases', sellerId + '_' + string(n)))
+        && after.updated_at == request.time;
+    }
+
+    function isNewSlotPurchase(purchaseId) {
+      let d = request.resource.data;
+      let uid = request.auth.uid;
+      return d.keys().hasOnly(['seller_id', 'index', 'price_idr', 'status', 'created_at'])
+        && d.keys().hasAll(['seller_id', 'index', 'price_idr', 'status', 'created_at'])
+        && d.seller_id == uid
+        && d.index is int && d.index >= 1 && d.index <= 5
+        && purchaseId == uid + '_' + string(d.index)
+        && d.price_idr == 5000
+        && d.status == 'paid_simulated'
+        && d.created_at == request.time
+        && getAfter(path('lapak', uid)).data.get('extra_slots', 0) == d.index;
+    }
+
+    // Trust Summary publik di lapak menyalin angka serah terima profil pemiliknya.
+    function isLapakStatsSync(sellerId) {
+      let after = request.resource.data;
+      let p = getAfter(path('member_profiles', sellerId)).data;
+      return after.diff(resource.data).affectedKeys()
+          .hasOnly(['successful_handover_count', 'transaction_partner_count', 'updated_at'])
+        && after.successful_handover_count == p.get('successful_handover_count', 0)
+        && after.transaction_partner_count == p.get('transaction_partner_count', 0)
+        && after.updated_at == request.time;
     }
 
     function photoExistsAfter(listingId, index) {
@@ -147,7 +206,8 @@ service cloud.firestore {
         && d.hold_buyer_id == uid
         && d.hold_started_at == request.time
         && p.identity_verification_status == 'simulated_verified'
-        && p.is_restricted == false;
+        && p.is_restricted == false
+        && p.get('active_purchase_count', 0) < purchaseLimitOf(p);
     }
 
     function isHoldRelease() {
@@ -228,7 +288,11 @@ service cloud.firestore {
         && d.paid_at == request.time
         && listing.get('hold_buyer_id', null) == uid
         && isHoldLive(listing)
-        && getAfter(path('listings', orderId)).data.status == 'sold';
+        && getAfter(path('listings', orderId)).data.status == 'sold'
+        // Pembelian aktif pembeli naik +1 dalam batch yang sama (batas mengikuti tier).
+        && getAfter(path('member_profiles', uid)).data.get('last_order_id', null) == orderId
+        && getAfter(path('member_profiles', uid)).data.get('active_purchase_count', 0)
+          == buyer.get('active_purchase_count', 0) + 1;
     }
 
     // ---- Chat dan jadwal ---------------------------------------------------------
@@ -366,6 +430,35 @@ service cloud.firestore {
         && d.completed_at == request.time;
     }
 
+    // Penanda settle/lepas di pesanan, wajib bersama perubahan profil pihak itu sendiri.
+    function isSettleMark(orderId) {
+      let r = resource.data;
+      let d = request.resource.data;
+      let key = 'settled_' + roleOf(r);
+      let p = getAfter(path('member_profiles', request.auth.uid)).data;
+      return roleOf(r) != 'none'
+        && r.status in ['completed', 'refunded', 'disputed']
+        && !(key in r)
+        && d.diff(r).affectedKeys().hasOnly([key])
+        && d[key] == true
+        && p.get('last_order_id', null) == orderId
+        && p.updated_at == request.time;
+    }
+
+    function isReleaseMark(orderId) {
+      let r = resource.data;
+      let d = request.resource.data;
+      let p = getAfter(path('member_profiles', request.auth.uid)).data;
+      return request.auth.uid == r.buyer_id
+        && r.status in ['paid', 'mismatch_claimed']
+        && request.time > r.paid_at + duration.value(3, 'd')
+        && !('released_buyer' in r)
+        && d.diff(r).affectedKeys().hasOnly(['released_buyer'])
+        && d.released_buyer == true
+        && p.get('last_order_id', null) == orderId
+        && p.updated_at == request.time;
+    }
+
     function isMismatchClaim() {
       let r = resource.data;
       let d = request.resource.data;
@@ -500,6 +593,68 @@ service cloud.firestore {
         || (initial is string && initial.size() == 1 && initial == initial.upper() && initial != ' ');
     }
 
+    function isPurchaseCount(memberId) {
+      let r = resource.data;
+      let d = request.resource.data;
+      let orderId = d.get('last_order_id', null);
+      return d.diff(r).affectedKeys().hasOnly(['active_purchase_count', 'last_order_id', 'updated_at'])
+        && orderId is string
+        && !exists(path('orders', orderId))
+        && getAfter(path('orders', orderId)).data.buyer_id == memberId
+        && d.active_purchase_count == r.get('active_purchase_count', 0) + 1
+        && d.active_purchase_count <= purchaseLimitOf(r)
+        && d.updated_at == request.time;
+    }
+
+    function decremented(n) {
+      return n > 0 ? n - 1 : 0;
+    }
+
+    // Settle: satu pesanan yang SUDAH berakhir (status sebelum batch) dihitung sekali per pihak.
+    function isSettlement(memberId) {
+      let r = resource.data;
+      let d = request.resource.data;
+      let orderId = d.get('last_order_id', null);
+      let order = get(path('orders', orderId)).data;
+      let role = order.buyer_id == memberId ? 'buyer' : (order.seller_id == memberId ? 'seller' : 'none');
+      let other = role == 'buyer' ? order.seller_id : order.buyer_id;
+      let partners = r.get('partner_ids', []);
+      let completed = order.status == 'completed';
+      let active = r.get('active_purchase_count', 0);
+      return orderId is string
+        && role != 'none'
+        && order.status in ['completed', 'refunded', 'disputed']
+        && order.get('settled_' + role, false) == false
+        && getAfter(path('orders', orderId)).data.get('settled_' + role, false) == true
+        && d.diff(r).affectedKeys().hasOnly([
+          'active_purchase_count', 'successful_handover_count', 'transaction_partner_count',
+          'partner_ids', 'last_order_id', 'updated_at'])
+        && d.get('active_purchase_count', 0)
+          == (role == 'buyer' && order.get('released_buyer', false) == false ? decremented(active) : active)
+        && d.successful_handover_count == r.successful_handover_count + (completed ? 1 : 0)
+        && d.get('partner_ids', []) == (completed && !(other in partners) ? partners.concat([other]) : partners)
+        && d.transaction_partner_count == d.get('partner_ids', []).size()
+        && d.updated_at == request.time;
+    }
+
+    // Pesanan macet lewat batas 3 hari (tanpa serah terima): pembeli melepasnya dari hitungan
+    // pembelian aktif. Tidak ada uang yang bergerak; bila nanti selesai, tetap dihitung.
+    function isPurchaseRelease(memberId) {
+      let r = resource.data;
+      let d = request.resource.data;
+      let orderId = d.get('last_order_id', null);
+      let order = get(path('orders', orderId)).data;
+      return orderId is string
+        && order.buyer_id == memberId
+        && order.status in ['paid', 'mismatch_claimed']
+        && request.time > order.paid_at + duration.value(3, 'd')
+        && order.get('released_buyer', false) == false
+        && getAfter(path('orders', orderId)).data.get('released_buyer', false) == true
+        && d.diff(r).affectedKeys().hasOnly(['active_purchase_count', 'last_order_id', 'updated_at'])
+        && d.active_purchase_count == decremented(r.get('active_purchase_count', 0))
+        && d.updated_at == request.time;
+    }
+
     function isSimulatedVerification(memberId) {
       let d = request.resource.data;
       return resource.data.identity_verification_status == 'unverified'
@@ -518,7 +673,9 @@ service cloud.firestore {
       allow get: if isSelf(memberId);
       allow list: if signedIn() && resource.data.member_id == request.auth.uid;
       allow create: if isSelf(memberId) && isDefaultProfile(memberId);
-      allow update: if isSelf(memberId) && isSimulatedVerification(memberId);
+      allow update: if isSelf(memberId)
+        && (isSimulatedVerification(memberId) || isPurchaseCount(memberId) || isSettlement(memberId)
+          || isPurchaseRelease(memberId));
       allow delete: if false;
     }
 
@@ -531,7 +688,7 @@ service cloud.firestore {
     match /lapak/{sellerId} {
       allow get, list: if isVerifiedViewer();
       allow create: if isSelf(sellerId) && isNewLapak(sellerId);
-      allow update: if (isSelf(sellerId) && isSlotChange(sellerId))
+      allow update: if (isSelf(sellerId) && (isSlotChange(sellerId) || isSlotPurchase(sellerId) || isLapakStatsSync(sellerId)))
         || (signedIn() && !isSelf(sellerId) && isSaleSlotChange(sellerId));
       allow delete: if false;
     }
@@ -555,13 +712,19 @@ service cloud.firestore {
       allow list, update, delete: if false;
     }
 
+    match /slot_purchases/{purchaseId} {
+      allow get: if signedIn() && resource.data.seller_id == request.auth.uid;
+      allow create: if signedIn() && isNewSlotPurchase(purchaseId);
+      allow list, update, delete: if false;
+    }
+
     match /orders/{orderId} {
       allow get, list: if signedIn()
         && (resource.data.buyer_id == request.auth.uid || resource.data.seller_id == request.auth.uid);
       allow create: if signedIn() && isNewOrder(orderId);
       allow update: if signedIn()
         && (isProposal() || isScheduleResponse() || isPresence() || isBuyerConfirm() || isSellerConfirm()
-          || isMismatchClaim() || isMismatchResponse());
+          || isMismatchClaim() || isMismatchResponse() || isSettleMark(orderId) || isReleaseMark(orderId));
       allow delete: if false;
 
       match /messages/{messageId} {
