@@ -412,8 +412,8 @@ Two signatures carry the brand: the **hanging thrift price tag** (punched hole, 
 A green Pond palette: cool mint ground, deep forest authority, one electric lime, warm cream beds for objects, and espresso ink for drawn things.
 
 ### Primary
-- **Forest Shell** (`shell` / `shell-dark`): the colour of commitment. Primary buttons, selected chips, the checkout hold banner, the slot meter, seller initials markers on the map, "my" chat bubbles, completed step dots and the current-tier badge. When a surface holds money or a deadline, it is forest.
-- **Pond Lime** (`lime`, with `on-lime` text): what is live or near. The distance band chip, the lime digits of countdowns and slot counts on forest, listing-count badges on seller markers, filled slot cells, the Android selected-tab indicator in dark mode, the add-item FAB, and the primary button and selected chip in dark mode. Lime does not change between light and dark.
+- **Forest Shell** (`shell` / `shell-dark`): the colour of commitment. Primary buttons, the add-item FAB, selected chips, the checkout hold banner, the slot meter, seller initials markers on the map, "my" chat bubbles, completed step dots and the current-tier badge. When a surface holds money or a deadline, it is forest.
+- **Pond Lime** (`lime`, with `on-lime` text): what is live or near. The distance band chip, the lime digits of countdowns and slot counts on forest, listing-count badges on seller markers, filled slot cells, and, in dark mode only, the Android selected-tab indicator, the add-item FAB, the primary button and the selected chip. Lime does not change between light and dark.
 - **On-Lime Forest** (`on-lime`): the fixed text colour on every lime fill. It stays `#173c2b` in dark mode even though `shell` moves, so never alias it to `shell`.
 
 ### Secondary
@@ -520,7 +520,8 @@ Full-width, pill-shaped and confident; one primary per screen.
 - **Waiting (not yet active):** cream bed fill, muted text, 1px dashed strong hairline border, with a helper line beneath saying when it unlocks (for example within 100 m of the point at the agreed time).
 - **Secondary:** transparent with a 1px strong-hairline border and ink text; may shrink to content width beside the primary (the Chat button in the ticket's action bar).
 - **Warning text button:** no fill, `warn-ink` text at 15px 600 with an alert icon, 44px tall. Used for the problem path ("Ada masalah dengan barang?") in the ticket action bar, below the primary.
-- **FAB:** lime with on-lime text, 56px, 18px radius, plus icon and label "Tambah barang". It is the single primary action of Lapak saya.
+- **FAB:** forest with cream (`photo`) plus and label, 56px, plus icon and label "Tambah barang"; lime with on-lime text in dark mode. It is the single primary action of Lapak saya. (Was lime in light mode: a large lime fill on light ground broke The Lime Is Live Rule and fought the forest tab pill beside it.)
+- **Secondary row action** (e.g. "Tarik"): ink text in a 36px pill with a strong hairline. Not amber: amber means a problem or a hold, and the confirmation dialog carries the weight of a removal.
 - **Focus:** every control shows a 3px `focus` outline at 2px offset (forest on light, lime on dark). No hover states; this is a touch product.
 
 ### Chips

@@ -25,7 +25,8 @@ type State =
   | { kind: 'seller'; lapak: MyLapak; listings: MyListing[] };
 
 export default function LapakScreen() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const dark = scheme === 'dark';
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [withdrawing, setWithdrawing] = useState<string | null>(null);
 
@@ -86,12 +87,14 @@ export default function LapakScreen() {
             onPress={() => router.push('/jual/tambah')}
             style={({ pressed }) => [
               styles.fab,
-              { backgroundColor: colors.lime },
+              // Aksi utama di mode terang = forest (sama dengan tombol utama dan pil tab aktif);
+              // lime hanya untuk yang "live" di atas forest. Di mode gelap aksi utama = lime.
+              { backgroundColor: dark ? colors.lime : colors.shell },
               pressed && { transform: [{ scale: 0.97 }] },
             ]}
           >
-            <Text style={[styles.fabPlus, { color: colors.onLime }]}>+</Text>
-            <Text style={[typography.button, { color: colors.onLime }]}>Tambah barang</Text>
+            <Text style={[styles.fabPlus, { color: dark ? colors.onLime : colors.photo }]}>+</Text>
+            <Text style={[typography.button, { color: dark ? colors.onLime : colors.photo }]}>Tambah barang</Text>
           </Pressable>
         ) : null
       }
@@ -252,12 +255,12 @@ function MineRow({
           onPress={onWithdraw}
           disabled={busy}
           hitSlop={6}
-          style={styles.withdraw}
+          style={({ pressed }) => [styles.withdraw, { borderColor: colors.lineStrong }, pressed && { opacity: 0.7 }]}
         >
           {busy ? (
             <ActivityIndicator color={colors.muted} />
           ) : (
-            <Text style={[typography.labelChip, { color: colors.warnInk }]}>Tarik</Text>
+            <Text style={[typography.labelChip, { color: colors.ink }]}>Tarik</Text>
           )}
         </Pressable>
       ) : null}
@@ -292,7 +295,16 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   pillText: { fontSize: 13, fontWeight: '600' },
-  withdraw: { minWidth: 56, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  // Tarik = aksi sekunder netral (garis tipis), bukan amber: konfirmasinya ada di dialog.
+  withdraw: {
+    minWidth: 64,
+    height: 36,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   fab: {
     position: 'absolute',
     right: spacing.gutter,

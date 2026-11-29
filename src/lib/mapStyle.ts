@@ -33,6 +33,9 @@ const ROAD_INNER = /^(highway_(minor|path|major_inner|motorway_inner|motorway_br
 const ROAD_CASING = /casing$/;
 const PARK = /^(park|landcover_wood|landcover_grass)$/;
 const LAND = /^(landuse_residential|building|aeroway-area)$/;
+// Garis batas wilayah dan garis putus rel bersaing dengan cincin area lapak yang juga putus-putus,
+// jadi disembunyikan: di peta ini garis putus-putus hanya berarti "area lapak".
+const HIDDEN = /^boundary|dashline$/;
 
 type Paint = Record<string, unknown>;
 
@@ -42,6 +45,12 @@ export function themedStyle(base: StyleSpecification, colors: Colors, dark: bool
   const layers = base.layers.map((layer) => {
     const paint: Paint = { ...((layer as { paint?: Paint }).paint ?? {}) };
     const id = layer.id;
+    if (HIDDEN.test(id)) {
+      return {
+        ...layer,
+        layout: { ...((layer as { layout?: Paint }).layout ?? {}), visibility: 'none' },
+      } as typeof layer;
+    }
 
     if (layer.type === 'background') paint['background-color'] = colors.mapLand;
     else if (layer.type === 'fill') {

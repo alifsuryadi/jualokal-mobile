@@ -1,5 +1,7 @@
 import {
   Camera,
+  GeoJSONSource,
+  Layer,
   Map as MapLibreMap,
   Marker,
   type InitialViewState,
@@ -157,9 +159,42 @@ export function NearbyMap({
               );
             })}
 
-            <Marker id="you" lngLat={[position.lng, position.lat]}>
-              <View accessible accessibilityLabel="Posisimu" style={[styles.you, { backgroundColor: colors.you }]} />
-            </Marker>
+            {/* Posisimu sebagai layer peta (di bawah penanda), supaya tidak menutupi angka penanda grup. */}
+
+            <GeoJSONSource
+              id="you"
+
+              data={{
+                type: 'Feature',
+                geometry: { type: 'Point', coordinates: [position.lng, position.lat] },
+                properties: {},
+              }}
+            >
+              <Layer
+                type="circle"
+
+                id="you-halo"
+
+                source="you"
+
+                paint={{ 'circle-radius': 32, 'circle-color': colors.you, 'circle-opacity': 0.18 }}
+              />
+
+              <Layer
+                type="circle"
+
+                id="you-dot"
+
+                source="you"
+
+                paint={{
+                  'circle-radius': 8,
+                  'circle-color': colors.you,
+                  'circle-stroke-width': 3,
+                  'circle-stroke-color': '#ffffff',
+                }}
+              />
+            </GeoJSONSource>
           </MapLibreMap>
         ) : (
           <View style={styles.placeholder}>
@@ -241,7 +276,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   countText: { fontSize: 12 },
-  you: { width: 18, height: 18, borderRadius: 9, borderWidth: 3, borderColor: '#ffffff' },
   locPill: {
     position: 'absolute',
     top: 10,
