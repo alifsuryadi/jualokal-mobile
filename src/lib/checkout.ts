@@ -56,6 +56,10 @@ type ListingData = {
   condition: string;
   thumb?: string;
   photo_keys?: string[];
+  photo_count?: number;
+  defects?: string | null;
+  included?: string | null;
+  size?: string | null;
   hold_buyer_id?: string | null;
   hold_started_at?: Timestamp | null;
 };
@@ -141,6 +145,10 @@ export async function paySimulated(listingId: string, member: CurrentMember): Pr
               priceIdr: data.price_idr,
               category: data.category,
               condition: data.condition,
+              defects: data.defects ?? null,
+              included: data.included ?? null,
+              size: data.size ?? null,
+              photoCount: data.photo_count ?? 0,
               thumb: data.thumb ?? null,
               photoKeys: data.photo_keys ?? [],
               sellerPublicName: lapakData.public_name,

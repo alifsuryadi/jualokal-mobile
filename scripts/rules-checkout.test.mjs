@@ -51,8 +51,8 @@ const listing = {
   category: 'elektronik_kecil',
   condition: 'baik',
   priceIdr: PRICE,
-  defects: null,
-  included: null,
+  defects: 'Lecet kecil di tutup lensa',
+  included: 'Tali dan tas kain',
   size: null,
 };
 
@@ -84,6 +84,10 @@ const snapshot = (buyerId, buyerName, overrides = {}) => ({
   priceIdr: PRICE,
   category: listing.category,
   condition: listing.condition,
+  defects: listing.defects,
+  included: listing.included,
+  size: listing.size,
+  photoCount: 3,
   thumb: 'thumb',
   photoKeys: [],
   sellerPublicName: 'Rani W.',
@@ -172,6 +176,10 @@ describe('bayar simulasi', () => {
   test('total salah ditolak', () => assertFails(pay('budi', 'Budi', { order: { total_idr: PRICE } })));
   test('harga snapshot palsu ditolak', () =>
     assertFails(pay('budi', 'Budi', { snap: { priceIdr: 1000 } })));
+  test('cacat snapshot yang dihapus ditolak', () => assertFails(pay('budi', 'Budi', { snap: { defects: null } })));
+  test('jumlah foto snapshot palsu ditolak', () => assertFails(pay('budi', 'Budi', { snap: { photoCount: 5 } })));
+  test('kelengkapan snapshot palsu ditolak', () =>
+    assertFails(pay('budi', 'Budi', { snap: { included: 'Tali, tas, dan lensa tambahan' } })));
   test('nama pembeli palsu ditolak', () => assertFails(pay('budi', 'Budi Santoso')));
   test('nama penjual palsu ditolak', () => assertFails(pay('budi', 'Budi', { snap: { sellerPublicName: 'Toko Resmi' } })));
   test('status pesanan selain paid ditolak', () => assertFails(pay('budi', 'Budi', { order: { status: 'completed' } })));
