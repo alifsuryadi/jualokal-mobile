@@ -8,6 +8,7 @@ import { ListingImage } from '@/components/ListingImage';
 import { TabScreen } from '@/components/TabScreen';
 import { Button, Notice } from '@/components/ui';
 import { formatDeadline, formatRemaining, handoverDeadlineMs } from '@/domain/checkout';
+import { finalStatusLabel } from '@/domain/handover';
 import { fetchMyOrders, type Order } from '@/lib/checkout';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
@@ -111,6 +112,9 @@ function OrderRow({ order, now, last }: { order: Order; now: number; last: boole
   const remaining = deadline - now;
   const late = remaining <= 0;
   const buyer = order.role === 'buyer';
+  const finalLabel = finalStatusLabel(order.status);
+  // Klaim yang menunggu jawaban atau peninjauan = amber (masalah); selesai/refund = netral.
+  const problem = order.status === 'mismatch_claimed' || order.status === 'disputed';
 
   return (
     <Pressable
@@ -119,7 +123,7 @@ function OrderRow({ order, now, last }: { order: Order; now: number; last: boole
       onPress={() => router.push({ pathname: '/transaksi/[id]', params: { id: order.id } })}
       accessibilityLabel={`${order.title}, ${formatPriceFull(buyer ? order.totalIdr : order.priceIdr)}, ${
         buyer ? `dari ${order.sellerPublicName}` : `untuk ${order.buyerPublicName}`
-      }, serah terima sebelum ${formatDeadline(deadline)}`}
+      }, ${finalLabel ?? `serah terima sebelum ${formatDeadline(deadline)}`}`}
       style={({ pressed }) => [
         styles.row,
         !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
@@ -139,15 +143,26 @@ function OrderRow({ order, now, last }: { order: Order; now: number; last: boole
         <Text style={[typography.monoPrice, { fontSize: 15, color: colors.ink }]}>
           {formatPriceFull(buyer ? order.totalIdr : order.priceIdr)}
         </Text>
-        {/* Batas waktu = forest (uang dan waktu); lewat batas = amber. */}
-        <View style={[styles.deadline, { backgroundColor: late ? colors.warnBg : colors.shell }]}>
-          <Text style={[typography.micro, { color: late ? colors.warnInk : colors.onShell }]}>
-            Serah terima sebelum {formatDeadline(deadline)}
-          </Text>
-          <Text style={[typography.monoTag, { color: late ? colors.warnInk : colors.lime }]}>
-            {formatRemaining(remaining)}
-          </Text>
-        </View>
+        {finalLabel ? (
+          <View
+            style={[
+              styles.deadline,
+              problem ? { backgroundColor: colors.warnBg } : { borderWidth: 1, borderColor: colors.lineStrong },
+            ]}
+          >
+            <Text style={[typography.micro, { color: problem ? colors.warnInk : colors.ink }]}>{finalLabel}</Text>
+          </View>
+        ) : (
+          // Batas waktu = forest (uang dan waktu); lewat batas = amber.
+          <View style={[styles.deadline, { backgroundColor: late ? colors.warnBg : colors.shell }]}>
+            <Text style={[typography.micro, { color: late ? colors.warnInk : colors.onShell }]}>
+              Serah terima sebelum {formatDeadline(deadline)}
+            </Text>
+            <Text style={[typography.monoTag, { color: late ? colors.warnInk : colors.lime }]}>
+              {formatRemaining(remaining)}
+            </Text>
+          </View>
+        )}
       </View>
     </Pressable>
   );

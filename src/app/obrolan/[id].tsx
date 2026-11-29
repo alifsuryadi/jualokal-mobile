@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { BackButton, Notice } from '@/components/ui';
 import { checkMessage, HOLD_COPY, MESSAGE_MAX, QUICK_REPLIES, type HoldReason } from '@/domain/chat';
+import { finalStatusLabel } from '@/domain/handover';
 import { formatWindow } from '@/domain/schedule';
 import { errorCode } from '@/lib/member';
 import { sendMessage, watchMessages, watchTransaction, type Message, type Transaction } from '@/lib/transaction';
@@ -79,8 +80,10 @@ export default function Obrolan() {
     }
   }
 
-  const scheduleLine =
-    tx && tx.schedule.startAtMs && tx.schedule.pointName
+  const finalLabel = tx ? finalStatusLabel(tx.status) : null;
+  const scheduleLine = finalLabel
+    ? `Transaksi: ${finalLabel.charAt(0).toLowerCase()}${finalLabel.slice(1)}.`
+    : tx && tx.schedule.startAtMs && tx.schedule.pointName
       ? `${tx.schedule.status === 'accepted' ? 'Jadwal disepakati' : 'Jadwal diusulkan'}: ${tx.schedule.pointName}, ${formatWindow(tx.schedule.startAtMs)}`
       : 'Jadwal serah terima belum diatur. Penjual mengusulkan titik dan waktu dari halaman transaksi.';
 

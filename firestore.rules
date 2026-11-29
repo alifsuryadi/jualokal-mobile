@@ -199,12 +199,12 @@ service cloud.firestore {
       let buyer = get(path('member_profiles', uid)).data;
       return d.keys().hasOnly([
           'order_id', 'listing_id', 'buyer_id', 'seller_id', 'title', 'price_idr', 'fee_idr',
-          'total_idr', 'category', 'condition', 'thumb', 'photo_keys', 'seller_public_name',
-          'buyer_public_name', 'status', 'escrow', 'paid_at'])
+          'total_idr', 'category', 'condition', 'defects', 'included', 'size', 'photo_count', 'thumb', 'photo_keys',
+          'seller_public_name', 'buyer_public_name', 'status', 'escrow', 'paid_at'])
         && d.keys().hasAll([
           'order_id', 'listing_id', 'buyer_id', 'seller_id', 'title', 'price_idr', 'fee_idr',
-          'total_idr', 'category', 'condition', 'thumb', 'photo_keys', 'seller_public_name',
-          'buyer_public_name', 'status', 'escrow', 'paid_at'])
+          'total_idr', 'category', 'condition', 'defects', 'included', 'size', 'photo_count', 'thumb', 'photo_keys',
+          'seller_public_name', 'buyer_public_name', 'status', 'escrow', 'paid_at'])
         && d.order_id == orderId
         && d.listing_id == orderId
         && d.buyer_id == uid
@@ -215,6 +215,10 @@ service cloud.firestore {
         && d.total_idr == d.price_idr + d.fee_idr
         && d.category == listing.category
         && d.condition == listing.condition
+        && d.defects == listing.get('defects', null)
+        && d.included == listing.get('included', null)
+        && d.size == listing.get('size', null)
+        && d.photo_count == listing.get('photo_count', 0)
         && d.thumb == listing.get('thumb', null)
         && d.photo_keys == listing.get('photo_keys', [])
         && d.seller_public_name == lapak.public_name
@@ -256,9 +260,15 @@ service cloud.firestore {
       let start = d.schedule_start_at;
       return request.auth.uid == r.seller_id
         && r.status == 'paid'
+        // Setelah ada yang hadir, jadwal baru hanya boleh bila jendela sudah lewat tanpa
+        // serah terima; catatan kehadiran lama ikut dihapus.
+        && (!handoverStarted(r) || rescheduleAfterWindow(r))
+        && !handoverStarted(d)
         && d.diff(r).affectedKeys().hasOnly([
           'schedule_status', 'schedule_point_name', 'schedule_lat', 'schedule_lng',
-          'schedule_start_at', 'schedule_updated_at'])
+          'schedule_start_at', 'schedule_updated_at',
+          'presence_buyer_at', 'presence_buyer_distance_m', 'presence_buyer_accuracy_m',
+          'presence_seller_at', 'presence_seller_distance_m', 'presence_seller_accuracy_m'])
         && d.schedule_status == 'proposed'
         && d.schedule_point_name is string
         && d.schedule_point_name.size() >= 3 && d.schedule_point_name.size() <= 80
@@ -280,11 +290,116 @@ service cloud.firestore {
       let d = request.resource.data;
       return request.auth.uid == r.buyer_id
         && r.status == 'paid'
+        && !handoverStarted(r)
         && r.get('schedule_status', 'none') == 'proposed'
         && r.schedule_start_at > request.time
         && d.diff(r).affectedKeys().hasOnly(['schedule_status', 'schedule_updated_at'])
         && d.schedule_status in ['accepted', 'change_requested']
         && d.schedule_updated_at == request.time;
+    }
+
+    // ---- Serah terima --------------------------------------------------------------
+    // Kehadiran dinyatakan HP masing-masing (jarak ≤ 100 m, akurasi ≤ 100 m); rules hanya
+    // memeriksa waktu, pihak, dan bentuknya. Koordinat tidak disimpan.
+
+    function handoverStarted(r) {
+      return r.keys().hasAny(['presence_buyer_at', 'presence_seller_at']);
+    }
+
+    function rescheduleAfterWindow(r) {
+      return r.get('schedule_status', 'none') == 'accepted'
+        && !('buyer_confirmed_at' in r)
+        && request.time > r.schedule_start_at + duration.value(75, 'm');
+    }
+
+    function bothPresent(r) {
+      return r.keys().hasAll(['presence_buyer_at', 'presence_seller_at']);
+    }
+
+    function roleOf(r) {
+      return request.auth.uid == r.buyer_id ? 'buyer' : (request.auth.uid == r.seller_id ? 'seller' : 'none');
+    }
+
+    function isPresence() {
+      let r = resource.data;
+      let d = request.resource.data;
+      let role = roleOf(r);
+      let at = 'presence_' + role + '_at';
+      let dist = 'presence_' + role + '_distance_m';
+      let acc = 'presence_' + role + '_accuracy_m';
+      return role != 'none'
+        && r.status == 'paid'
+        && r.get('schedule_status', 'none') == 'accepted'
+        && !(at in r)
+        && d.diff(r).affectedKeys().hasOnly([at, dist, acc])
+        && d[at] == request.time
+        && d[dist] is int && d[dist] >= 0 && d[dist] <= 100
+        && d[acc] is int && d[acc] >= 0 && d[acc] <= 100
+        // Dibuka 15 menit sebelum jendela 1 jam, ditutup 15 menit setelahnya.
+        && request.time >= r.schedule_start_at - duration.value(15, 'm')
+        && request.time <= r.schedule_start_at + duration.value(75, 'm');
+    }
+
+    function isBuyerConfirm() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return request.auth.uid == r.buyer_id
+        && r.status == 'paid'
+        && bothPresent(r)
+        && !('buyer_confirmed_at' in r)
+        && d.diff(r).affectedKeys().hasOnly(['buyer_confirmed_at'])
+        && d.buyer_confirmed_at == request.time;
+    }
+
+    // Penjual menyerahkan setelah pembeli menerima: tulisan ini sekaligus menyelesaikan transaksi.
+    function isSellerConfirm() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return request.auth.uid == r.seller_id
+        && r.status == 'paid'
+        && 'buyer_confirmed_at' in r
+        && !('seller_confirmed_at' in r)
+        && d.diff(r).affectedKeys().hasOnly(['seller_confirmed_at', 'status', 'escrow', 'completed_at'])
+        && d.seller_confirmed_at == request.time
+        && d.status == 'completed'
+        && d.escrow == 'released_simulated'
+        && d.completed_at == request.time;
+    }
+
+    function isMismatchClaim() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return request.auth.uid == r.buyer_id
+        && r.status == 'paid'
+        && bothPresent(r)
+        && !('buyer_confirmed_at' in r)
+        && d.diff(r).affectedKeys().hasOnly(['status', 'mismatch_reason', 'mismatch_note', 'mismatch_at'])
+        && d.status == 'mismatch_claimed'
+        && d.mismatch_reason in ['wrong_item', 'undisclosed_damage', 'condition', 'size', 'missing_parts']
+        && d.mismatch_note is string
+        && d.mismatch_note.size() >= 10 && d.mismatch_note.size() <= 300
+        && d.mismatch_note == d.mismatch_note.trim()
+        && !d.mismatch_note.matches('(?s).*[0-9]{10,}.*')
+        && !d.mismatch_note.lower().matches('(?s).*(https?://|www[.]).*')
+        && d.mismatch_at == request.time;
+    }
+
+    function isMismatchResponse() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return request.auth.uid == r.seller_id
+        && r.status == 'mismatch_claimed'
+        && d.mismatch_responded_at == request.time
+        && (
+          (d.diff(r).affectedKeys().hasOnly(['status', 'escrow', 'mismatch_response', 'mismatch_responded_at'])
+            && d.mismatch_response == 'acknowledged'
+            && d.status == 'refunded'
+            && d.escrow == 'refunded_simulated')
+          || (d.diff(r).affectedKeys().hasOnly(['status', 'mismatch_response', 'mismatch_responded_at'])
+            && d.mismatch_response == 'contested'
+            && d.status == 'disputed'
+            && d.escrow == 'held_simulated')
+        );
     }
 
     function isNewListing(listingId) {
@@ -444,7 +559,9 @@ service cloud.firestore {
       allow get, list: if signedIn()
         && (resource.data.buyer_id == request.auth.uid || resource.data.seller_id == request.auth.uid);
       allow create: if signedIn() && isNewOrder(orderId);
-      allow update: if signedIn() && (isProposal() || isScheduleResponse());
+      allow update: if signedIn()
+        && (isProposal() || isScheduleResponse() || isPresence() || isBuyerConfirm() || isSellerConfirm()
+          || isMismatchClaim() || isMismatchResponse());
       allow delete: if false;
 
       match /messages/{messageId} {

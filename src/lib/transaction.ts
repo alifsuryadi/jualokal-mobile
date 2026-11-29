@@ -1,6 +1,7 @@
 import {
   addDoc,
   collection,
+  deleteField,
   doc,
   getDocFromServer,
   onSnapshot,
@@ -13,7 +14,20 @@ import {
 } from 'firebase/firestore';
 
 import { auth, db } from './firebase';
+import { distanceKm } from '@/domain/discovery';
+import {
+  buyerConfirmChange,
+  mismatchClaimChange,
+  mismatchResponseChange,
+  presenceChange,
+  presenceClear,
+  presenceVerdict,
+  sellerConfirmChange,
+  type MismatchReason,
+  type PresenceVerdict,
+} from '@/domain/handover';
 import { messageDoc, proposalChange, responseChange, type ScheduleStatus } from '@/domain/schedule';
+import { readFix } from './useNearby';
 
 /**
  * Transaksi setelah bayar: pantau pesanan dan chat secara realtime (hanya saat app terbuka,
@@ -50,6 +64,18 @@ export type Transaction = {
   buyerPublicName: string;
   status: string;
   paidAtMs: number;
+  category: string;
+  condition: string;
+  /** Purchase Snapshot; `undefined` untuk pesanan lama sebelum snapshot ini ada. */
+  defects: string | null | undefined;
+  included: string | null | undefined;
+  size: string | null | undefined;
+  photoCount: number;
+  buyerPresent: boolean;
+  sellerPresent: boolean;
+  buyerConfirmed: boolean;
+  completedAtMs: number | null;
+  mismatch: { reason: string; note: string; response: string | null } | null;
   schedule: {
     status: ScheduleStatus;
     pointName: string | null;
@@ -75,6 +101,24 @@ function toTransaction(id: string, data: Record<string, unknown>, uid: string): 
     buyerPublicName: data.buyer_public_name as string,
     status: data.status as string,
     paidAtMs: ts(data.paid_at) ?? 0,
+    category: data.category as string,
+    condition: data.condition as string,
+    defects: data.defects as string | null | undefined,
+    included: data.included as string | null | undefined,
+    size: data.size as string | null | undefined,
+    photoCount: (data.photo_count as number | undefined) ?? 0,
+    buyerPresent: data.presence_buyer_at !== undefined,
+    sellerPresent: data.presence_seller_at !== undefined,
+    buyerConfirmed: data.buyer_confirmed_at !== undefined,
+    completedAtMs: ts(data.completed_at),
+    mismatch:
+      typeof data.mismatch_reason === 'string'
+        ? {
+            reason: data.mismatch_reason,
+            note: (data.mismatch_note as string | undefined) ?? '',
+            response: (data.mismatch_response as string | undefined) ?? null,
+          }
+        : null,
     schedule: {
       status: (data.schedule_status as ScheduleStatus | undefined) ?? 'none',
       pointName: (data.schedule_point_name as string | undefined) ?? null,
@@ -141,10 +185,14 @@ export function proposeSchedule(
   return withTimeout(
     updateDoc(
       doc(db, 'orders', orderId),
-      proposalChange(
-        { pointName: input.pointName, lat: input.lat, lng: input.lng, startAt: Timestamp.fromMillis(input.startMs) },
-        serverTimestamp(),
-      ),
+      {
+        ...proposalChange(
+          { pointName: input.pointName, lat: input.lat, lng: input.lng, startAt: Timestamp.fromMillis(input.startMs) },
+          serverTimestamp(),
+        ),
+        // Jadwal ulang setelah jendela lewat: kehadiran lama dihapus (tidak berpengaruh bila belum ada).
+        ...presenceClear(deleteField()),
+      },
     ),
   );
 }
@@ -159,4 +207,44 @@ export async function fetchLapakArea(sellerId: string): Promise<{ lat: number; l
   const snap = await withTimeout(getDocFromServer(doc(db, 'lapak', sellerId)));
   if (!snap.exists()) return null;
   return { lat: snap.data().area_lat as number, lng: snap.data().area_lng as number };
+}
+
+// ---- Serah terima ----------------------------------------------------------------
+
+export type CheckInResult = PresenceVerdict | { ok: false; reason: 'no-location' };
+
+/**
+ * Cek kehadiran: baca posisi sekali (posisi terakhir sistem paling tua 1 menit), hitung jarak
+ * ke titik serah terima di HP, lalu simpan hasil, jarak, dan akurasinya saja.
+ */
+export async function checkIn(tx: Transaction): Promise<CheckInResult> {
+  requireUid();
+  const { lat, lng } = tx.schedule;
+  if (lat === null || lng === null) return { ok: false, reason: 'no-location' };
+  const fix = await readFix(60_000);
+  if (!fix) return { ok: false, reason: 'no-location' };
+  const verdict = presenceVerdict(distanceKm(fix, { lat, lng }) * 1000, fix.accuracyM);
+  if (!verdict.ok) return verdict;
+  await withTimeout(updateDoc(doc(db, 'orders', tx.id), presenceChange(tx.role, verdict, serverTimestamp())));
+  return verdict;
+}
+
+export function confirmAsBuyer(orderId: string): Promise<void> {
+  requireUid();
+  return withTimeout(updateDoc(doc(db, 'orders', orderId), buyerConfirmChange(serverTimestamp())));
+}
+
+export function confirmAsSeller(orderId: string): Promise<void> {
+  requireUid();
+  return withTimeout(updateDoc(doc(db, 'orders', orderId), sellerConfirmChange(serverTimestamp())));
+}
+
+export function claimMismatch(orderId: string, reason: MismatchReason, note: string): Promise<void> {
+  requireUid();
+  return withTimeout(updateDoc(doc(db, 'orders', orderId), mismatchClaimChange(reason, note, serverTimestamp())));
+}
+
+export function respondMismatch(orderId: string, response: 'acknowledged' | 'contested'): Promise<void> {
+  requireUid();
+  return withTimeout(updateDoc(doc(db, 'orders', orderId), mismatchResponseChange(response, serverTimestamp())));
 }

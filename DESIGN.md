@@ -519,7 +519,7 @@ Full-width, pill-shaped and confident; one primary per screen.
 - **Primary:** forest with on-shell text, 17px 600 (Android 16px 500). In dark mode it becomes lime with on-lime text.
 - **Waiting (not yet active):** cream bed fill, muted text, 1px dashed strong hairline border, with a helper line beneath saying when it unlocks (for example within 100 m of the point at the agreed time).
 - **Secondary:** transparent with a 1px strong-hairline border and ink text; may shrink to content width beside the primary (the Chat button in the ticket's action bar).
-- **Warning text button:** no fill, `warn-ink` text at 15px 600 with an alert icon, 44px tall. Used for the problem path ("Ada masalah dengan barang?") in the ticket action bar, below the primary.
+- **Warning text button:** no fill, `warn-ink` text at 15px 600 with an alert icon, 44px tall. Used for the problem path ("Ada masalah dengan barang?") in the ticket action bar, below the primary On native this is `Button variant="warn"`; it sits on the Periksa barang screen, the only place the buyer can raise a claim.
 - **FAB:** forest with cream (`photo`) plus and label, 56px, plus icon and label "Tambah barang"; lime with on-lime text in dark mode. It is the single primary action of Lapak saya. (Was lime in light mode: a large lime fill on light ground broke The Lime Is Live Rule and fought the forest tab pill beside it.)
 - **Secondary row action** (e.g. "Tarik"): ink text in a 36px pill with a strong hairline. Not amber: amber means a problem or a hold, and the confirmation dialog carries the weight of a removal.
 - **Focus:** every control shows a 3px `focus` outline at 2px offset (forest on light, lime on dark). No hover states; this is a touch product.

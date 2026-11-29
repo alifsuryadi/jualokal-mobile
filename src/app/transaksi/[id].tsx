@@ -1,22 +1,39 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
 import { formatPriceFull } from '@/components/beranda/ItemCard';
 import { Icon } from '@/components/Icon';
 import { ListingImage } from '@/components/ListingImage';
 import { Button, Helper, Notice, Screen, ScreenTitle } from '@/components/ui';
 import { formatDeadline, formatRemaining, handoverDeadlineMs } from '@/domain/checkout';
+import {
+  checkinWindow,
+  formatWibTime,
+  handoverStage,
+  mismatchReasonLabel,
+  type HandoverStage,
+} from '@/domain/handover';
 import { formatWindow } from '@/domain/schedule';
-import { respondSchedule, watchTransaction, type Transaction } from '@/lib/transaction';
+import {
+  checkIn,
+  confirmAsSeller,
+  respondMismatch,
+  respondSchedule,
+  watchTransaction,
+  type Transaction,
+} from '@/lib/transaction';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
 /**
  * Detail transaksi: satu Segmented Ticket (DESIGN.md › signature) berisi status dan batas
- * waktu, titik dan jendela serah terima, lalu barang dan uang yang ditahan. Di bawahnya
- * langkah transaksi. Aksi: chat, usul jadwal (penjual), terima atau minta ubah (pembeli).
- * Serah terima (cek kehadiran, konfirmasi) menyusul di fase 8 bagian kedua.
+ * waktu, titik dan jendela serah terima (plus kehadiran), klaim bila ada, lalu barang dan
+ * uang yang ditahan. Di bawahnya langkah transaksi. Aksinya mengikuti tahap serah terima
+ * (src/domain/handover.ts): usul/jawab jadwal, cek kehadiran, periksa barang (pembeli),
+ * serahkan barang (penjual), dan jawab klaim (penjual).
  */
+
+type Busy = 'accepted' | 'change_requested' | 'checkin' | 'handover' | 'acknowledged' | 'contested' | null;
 
 export default function DetailTransaksi() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,7 +41,7 @@ export default function DetailTransaksi() {
   const { colors } = useTheme();
   const [tx, setTx] = useState<Transaction | null | 'loading' | 'failed'>('loading');
   const [now, setNow] = useState(() => Date.now());
-  const [busy, setBusy] = useState<'accepted' | 'change_requested' | null>(null);
+  const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,17 +53,21 @@ export default function DetailTransaksi() {
       },
       () => setTx('failed'),
     );
-    return stop;
+    // Tombol cek kehadiran aktif sendiri saat jendela dibuka, tanpa perlu membuka ulang layar.
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => {
+      stop();
+      clearInterval(timer);
+    };
   }, [orderId]);
 
-  async function respond(status: 'accepted' | 'change_requested') {
-    setBusy(status);
+  async function run(kind: Exclude<Busy, null>, action: () => Promise<unknown>, failure: string) {
+    setBusy(kind);
     setError(null);
     try {
-      await respondSchedule(orderId, status);
-      if (status === 'change_requested') router.push({ pathname: '/obrolan/[id]', params: { id: orderId } });
+      await action();
     } catch {
-      setError('Jawaban belum terkirim. Pastikan HP terhubung ke server, lalu coba lagi.');
+      setError(failure);
     }
     setBusy(null);
   }
@@ -64,71 +85,222 @@ export default function DetailTransaksi() {
     );
   }
 
-  const seller = tx.role === 'seller';
-  const other = seller ? tx.buyerPublicName : tx.sellerPublicName;
-  const deadline = handoverDeadlineMs(tx.paidAtMs);
-  const { schedule } = tx;
-  const title =
-    schedule.status === 'accepted'
-      ? 'Jadwal disepakati'
-      : schedule.status === 'proposed'
-        ? seller
-          ? 'Menunggu jawaban pembeli'
-          : 'Penjual mengusulkan jadwal'
-        : schedule.status === 'change_requested'
-          ? seller
-            ? 'Pembeli minta jadwal lain'
-            : 'Menunggu jadwal baru'
-          : seller
-            ? 'Atur jadwal serah terima'
-            : 'Menunggu jadwal dari penjual';
+  const t = tx;
+  const seller = t.role === 'seller';
+  const other = seller ? t.buyerPublicName : t.sellerPublicName;
+  const deadline = handoverDeadlineMs(t.paidAtMs);
+  const { schedule } = t;
+  const stage = handoverStage(
+    {
+      role: t.role,
+      status: t.status,
+      scheduleStatus: schedule.status,
+      startAtMs: schedule.startAtMs,
+      buyerPresent: t.buyerPresent,
+      sellerPresent: t.sellerPresent,
+      buyerConfirmed: t.buyerConfirmed,
+    },
+    now,
+  );
+  const final = stage === 'completed' || stage === 'refunded' || stage === 'disputed' || stage === 'mismatch';
+  const title = stageTitle(stage, seller, other, schedule.status);
+  const mePresent = seller ? t.sellerPresent : t.buyerPresent;
+  const otherPresent = seller ? t.buyerPresent : t.sellerPresent;
+  const opensAt = schedule.startAtMs !== null ? formatWibTime(checkinWindow(schedule.startAtMs).opensMs) : '';
 
-  const steps: { label: string; state: 'done' | 'current' | 'future' }[] = [
-    { label: 'Dibayar, uang ditahan (simulasi)', state: 'done' },
-    { label: 'Jadwal serah terima disepakati', state: schedule.status === 'accepted' ? 'done' : 'current' },
-    { label: 'Serah terima dan cek barang', state: schedule.status === 'accepted' ? 'current' : 'future' },
-    { label: 'Selesai, uang diteruskan ke penjual', state: 'future' },
-  ];
+  async function doCheckIn() {
+    setBusy('checkin');
+    setError(null);
+    try {
+      const result = await checkIn(t);
+      if (!result.ok) {
+        setError(
+          result.reason === 'too-far'
+            ? `Kamu sekitar ${formatMeters(result.distanceM)} dari titik. Mendekat sampai 100\u00a0m, lalu coba lagi.`
+            : result.reason === 'inaccurate'
+              ? `Sinyal GPS belum cukup akurat (±${formatMeters(result.accuracyM)}). Pindah ke tempat terbuka, lalu coba lagi.`
+              : 'Lokasi belum terbaca. Nyalakan GPS dan izinkan lokasi untuk Jualokal, lalu coba lagi.',
+        );
+      }
+    } catch {
+      setError('Kehadiran belum tercatat. Pastikan HP terhubung ke server dan waktunya masih berlaku.');
+    }
+    setBusy(null);
+  }
+
+  function confirmHandover() {
+    Alert.alert(
+      'Barang sudah diserahkan?',
+      `Pastikan ${other} sudah memegang barangnya. Setelah ini transaksi selesai dan uang diteruskan kepadamu (simulasi).`,
+      [
+        { text: 'Belum', style: 'cancel' },
+        {
+          text: 'Sudah diserahkan',
+          onPress: () =>
+            run(
+              'handover',
+              () => confirmAsSeller(orderId),
+              'Konfirmasi belum terkirim. Pastikan HP terhubung ke server.',
+            ),
+        },
+      ],
+    );
+  }
+
+  function answerClaim(response: 'acknowledged' | 'contested') {
+    const acknowledged = response === 'acknowledged';
+    Alert.alert(
+      acknowledged ? 'Akui barang tidak sesuai?' : 'Bantah klaim ini?',
+      acknowledged
+        ? `Uang ${other} dikembalikan penuh (simulasi) dan barang tetap padamu. Barang tidak kembali dipajang otomatis.`
+        : 'Uang tetap ditahan dan Jualokal meninjau klaim ini setelah kalian berdua meninggalkan titik serah terima.',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: acknowledged ? 'Akui dan kembalikan' : 'Bantah klaim',
+          style: acknowledged ? 'default' : 'destructive',
+          onPress: () =>
+            run(
+              response,
+              () => respondMismatch(orderId, response),
+              'Jawaban belum terkirim. Pastikan HP terhubung ke server.',
+            ),
+        },
+      ],
+    );
+  }
 
   const openChat = () => router.push({ pathname: '/obrolan/[id]', params: { id: orderId } });
   const openSchedule = () => router.push({ pathname: '/jadwal/[id]', params: { id: orderId } });
+  const chatButton = <Button label={`Chat dengan ${other}`} variant="secondary" onPress={openChat} />;
+
+  let actions: React.ReactNode;
+  let actionHelper: string | null = null;
+  switch (stage) {
+    case 'not-scheduled':
+      actions = seller ? (
+        <Button
+          label={schedule.status === 'none' ? 'Usulkan jadwal' : 'Ubah jadwal'}
+          onPress={openSchedule}
+          variant={schedule.status === 'proposed' ? 'secondary' : 'primary'}
+        />
+      ) : schedule.status === 'proposed' ? (
+        <>
+          <Button
+            label="Terima jadwal"
+            onPress={() =>
+              run(
+                'accepted',
+                () => respondSchedule(orderId, 'accepted'),
+                'Jawaban belum terkirim. Pastikan HP terhubung ke server, lalu coba lagi.',
+              )
+            }
+            loading={busy === 'accepted'}
+          />
+          <Button
+            label="Minta jadwal lain"
+            variant="text"
+            loading={busy === 'change_requested'}
+            onPress={() =>
+              run(
+                'change_requested',
+                async () => {
+                  await respondSchedule(orderId, 'change_requested');
+                  openChat();
+                },
+                'Jawaban belum terkirim. Pastikan HP terhubung ke server, lalu coba lagi.',
+              )
+            }
+          />
+        </>
+      ) : null;
+      break;
+    case 'checkin-early':
+      actions = (
+        <>
+          <Button label="Saya sudah di titik" disabled />
+          {seller ? <Button label="Ubah jadwal" variant="text" onPress={openSchedule} /> : null}
+        </>
+      );
+      actionHelper = `Aktif mulai ${opensAt} WIB, saat kamu dalam 100\u00a0m dari titik.`;
+      break;
+    case 'checkin-open':
+      actions = <Button label="Saya sudah di titik" onPress={doCheckIn} loading={busy === 'checkin'} />;
+      actionHelper = 'HP membaca lokasimu sekali. Yang disimpan hanya jarak ke titik, bukan lokasimu.';
+      break;
+    case 'checkin-closed':
+      actions = seller ? <Button label="Usulkan jadwal baru" onPress={openSchedule} /> : null;
+      break;
+    case 'inspect':
+      actions = seller ? null : (
+        <Button
+          label="Periksa barang"
+          onPress={() =>
+            router.push({
+              pathname: '/serah-terima/[id]',
+              params: { id: orderId },
+            })
+          }
+        />
+      );
+      if (seller) actionHelper = `Tunjukkan barangnya. ${other} sedang memeriksa sesuai catatan saat membayar.`;
+      break;
+    case 'handover':
+      actions = seller ? (
+        <Button label="Barang sudah saya serahkan" onPress={confirmHandover} loading={busy === 'handover'} />
+      ) : null;
+      if (!seller) actionHelper = `Kamu sudah menerima barang. Menunggu ${other} menyatakan barang diserahkan.`;
+      break;
+    case 'mismatch':
+      actions = seller ? (
+        <>
+          <Button
+            label="Akui, kembalikan uang pembeli"
+            onPress={() => answerClaim('acknowledged')}
+            loading={busy === 'acknowledged'}
+            disabled={busy !== null}
+          />
+          <Button
+            label="Bantah, minta ditinjau"
+            variant="secondary"
+            onPress={() => answerClaim('contested')}
+            loading={busy === 'contested'}
+            disabled={busy !== null}
+          />
+        </>
+      ) : null;
+      break;
+    default:
+      actions = null;
+  }
 
   return (
     <Screen
       onBack={() => router.back()}
       actions={
         <>
-          {seller ? (
-            <Button
-              label={schedule.status === 'none' ? 'Usulkan jadwal' : 'Ubah jadwal'}
-              onPress={openSchedule}
-              variant={schedule.status === 'proposed' || schedule.status === 'accepted' ? 'secondary' : 'primary'}
-            />
-          ) : schedule.status === 'proposed' ? (
-            <>
-              <Button label="Terima jadwal" onPress={() => respond('accepted')} loading={busy === 'accepted'} />
-              <Button
-                label="Minta jadwal lain"
-                variant="text"
-                onPress={() => respond('change_requested')}
-                loading={busy === 'change_requested'}
-              />
-            </>
-          ) : null}
-          <Button label={`Chat dengan ${other}`} variant="secondary" onPress={openChat} />
+          {actions}
+          {actionHelper ? <Helper center>{actionHelper}</Helper> : null}
+          {chatButton}
         </>
       }
     >
-      <ScreenTitle>{tx.title}</ScreenTitle>
+      <ScreenTitle>{t.title}</ScreenTitle>
 
       {/* Segmented Ticket */}
       <View style={[styles.ticket, { backgroundColor: colors.surface, borderColor: colors.line }]}>
         <View style={styles.segment}>
           <Text style={[typography.titleSeller, { color: colors.ink }]}>{title}</Text>
-          <Text style={[typography.monoTagLarge, { color: colors.ink }]}>{formatRemaining(deadline - now)}</Text>
-          <Text style={[typography.caption, { color: colors.muted }]}>
-            Serah terima harus selesai sebelum {formatDeadline(deadline)}.
-          </Text>
+          {final ? (
+            <Text style={[typography.caption, { color: colors.muted }]}>{finalCaption(stage, seller, other)}</Text>
+          ) : (
+            <>
+              <Text style={[typography.monoTagLarge, { color: colors.ink }]}>{formatRemaining(deadline - now)}</Text>
+              <Text style={[typography.caption, { color: colors.muted }]}>
+                Serah terima harus selesai sebelum {formatDeadline(deadline)}.
+              </Text>
+            </>
+          )}
         </View>
         <Perforation />
         <View style={styles.segment}>
@@ -148,8 +320,22 @@ export default function DetailTransaksi() {
               <Text style={[typography.body, styles.flex, { color: colors.muted }]}>Waktu belum diatur</Text>
             )}
           </View>
-          {schedule.status === 'change_requested' ? (
-            <View style={[styles.wash, { backgroundColor: colors.limeSoft, borderColor: colors.limeLine }]}>
+          {schedule.status === 'accepted' && !final ? (
+            <View style={styles.presence}>
+              <PresenceLine label="Kamu" present={mePresent} />
+              <PresenceLine label={other} present={otherPresent} />
+            </View>
+          ) : null}
+          {schedule.status === 'change_requested' && stage === 'not-scheduled' ? (
+            <View
+              style={[
+                styles.wash,
+                {
+                  backgroundColor: colors.limeSoft,
+                  borderColor: colors.limeLine,
+                },
+              ]}
+            >
               <Text style={[typography.caption, { color: colors.ink }]}>
                 {seller
                   ? `${other} minta jadwal lain. Cek chat, lalu usulkan jadwal baru.`
@@ -157,21 +343,53 @@ export default function DetailTransaksi() {
               </Text>
             </View>
           ) : null}
+          {stage === 'checkin-closed' ? (
+            <View
+              style={[
+                styles.wash,
+                {
+                  backgroundColor: colors.warnBg,
+                  borderColor: colors.warnLine,
+                },
+              ]}
+            >
+              <Text style={[typography.caption, { color: colors.warnInk }]}>
+                {seller
+                  ? 'Waktu cek kehadiran habis sebelum kalian berdua tercatat di titik. Sepakati waktu lain lewat chat, lalu usulkan jadwal baru.'
+                  : `Waktu cek kehadiran habis sebelum kalian berdua tercatat di titik. Sepakati waktu lain lewat chat; ${other} mengusulkan jadwal baru.`}
+              </Text>
+            </View>
+          ) : null}
         </View>
+        {t.mismatch ? (
+          <>
+            <Perforation />
+            <View style={styles.segment}>
+              <View style={styles.line}>
+                <Icon name="alert" color={colors.warnInk} size={20} />
+                <Text style={[typography.navTitle, styles.flex, { color: colors.ink }]}>
+                  {mismatchReasonLabel(t.mismatch.reason)}
+                </Text>
+              </View>
+              <Text style={[typography.body, { color: colors.ink }]}>“{t.mismatch.note}”</Text>
+              <Text style={[typography.caption, { color: colors.muted }]}>
+                {seller ? 'Barang tetap padamu sampai klaim selesai.' : 'Barang tetap dipegang penjual sampai klaim selesai.'}
+              </Text>
+            </View>
+          </>
+        ) : null}
         <Perforation />
         <View style={[styles.segment, styles.item]}>
           <View style={[styles.thumb, { backgroundColor: colors.photo }]}>
-            <ListingImage thumb={tx.thumb} photoKeys={tx.photoKeys} />
+            <ListingImage thumb={t.thumb} photoKeys={t.photoKeys} />
           </View>
           <View style={styles.flex}>
             <Text style={[typography.caption, { color: colors.ink }]}>
-              {seller ? `Pembeli: ${tx.buyerPublicName}` : `Penjual: ${tx.sellerPublicName}`}
+              {seller ? `Pembeli: ${t.buyerPublicName}` : `Penjual: ${t.sellerPublicName}`}
             </Text>
-            <Text style={[typography.caption, { color: colors.muted }]}>
-              Uang ditahan Jualokal sampai serah terima (simulasi).
-            </Text>
+            <Text style={[typography.caption, { color: colors.muted }]}>{moneyLine(stage)}</Text>
             <Text style={[typography.monoPrice, { fontSize: 18, color: colors.ink }]}>
-              {formatPriceFull(seller ? tx.priceIdr : tx.totalIdr)}
+              {formatPriceFull(seller ? t.priceIdr : t.totalIdr)}
             </Text>
           </View>
         </View>
@@ -180,26 +398,160 @@ export default function DetailTransaksi() {
       {error ? <Notice>{error}</Notice> : null}
 
       <View style={styles.steps}>
-        {steps.map((step) => (
+        {stepsFor(stage, schedule.status, t.buyerPresent && t.sellerPresent, t.buyerConfirmed).map((step) => (
           <View key={step.label} style={styles.step}>
             <View
               style={[
                 styles.dot,
-                step.state === 'done' && { backgroundColor: colors.shell, borderColor: colors.shell },
-                step.state === 'current' && { borderColor: colors.shell, borderWidth: 7 },
+                step.state === 'done' && {
+                  backgroundColor: colors.shell,
+                  borderColor: colors.shell,
+                },
+                step.state === 'current' && {
+                  borderColor: colors.shell,
+                  borderWidth: 7,
+                },
                 step.state === 'future' && { borderColor: colors.lineStrong },
               ]}
             >
               {step.state === 'done' ? <Icon name="check" color={colors.lime} size={16} /> : null}
             </View>
-            <Text style={[typography.body, { color: step.state === 'future' ? colors.muted : colors.ink }]}>
+            <Text
+              style={[typography.body, styles.flex, { color: step.state === 'future' ? colors.muted : colors.ink }]}
+            >
               {step.label}
             </Text>
           </View>
         ))}
       </View>
-      <Helper>Cek kehadiran di titik serah terima dan konfirmasi barang menyusul di versi berikutnya.</Helper>
     </Screen>
+  );
+}
+
+function stageTitle(stage: HandoverStage, seller: boolean, other: string, scheduleStatus: string): string {
+  switch (stage) {
+    case 'not-scheduled':
+      return scheduleStatus === 'proposed'
+        ? seller
+          ? 'Menunggu jawaban pembeli'
+          : 'Penjual mengusulkan jadwal'
+        : scheduleStatus === 'change_requested'
+          ? seller
+            ? 'Pembeli minta jadwal lain'
+            : 'Menunggu jadwal baru'
+          : seller
+            ? 'Atur jadwal serah terima'
+            : 'Menunggu jadwal dari penjual';
+    case 'checkin-early':
+      return 'Jadwal disepakati';
+    case 'checkin-open':
+      return 'Saatnya serah terima';
+    case 'checkin-closed':
+      return 'Waktu serah terima lewat';
+    case 'waiting-other':
+      return `Menunggu ${other} di titik`;
+    case 'inspect':
+      return seller ? `${other} memeriksa barang` : 'Periksa barangnya';
+    case 'handover':
+      return seller ? 'Serahkan barangnya' : 'Menunggu penjual';
+    case 'completed':
+      return 'Transaksi selesai';
+    case 'mismatch':
+      return seller ? 'Pembeli mengajukan klaim' : 'Menunggu jawaban penjual';
+    case 'refunded':
+      return 'Uang dikembalikan';
+    case 'disputed':
+      return 'Ditinjau Jualokal';
+  }
+}
+
+function finalCaption(stage: HandoverStage, seller: boolean, other: string): string {
+  switch (stage) {
+    case 'completed':
+      return seller
+        ? 'Barang sudah diserahkan dan diterima. Uang diteruskan kepadamu (simulasi).'
+        : 'Barang sudah kamu terima. Terima kasih sudah bertransaksi langsung.';
+    case 'mismatch':
+      return seller
+        ? `${other} menyatakan barang tidak sesuai catatan. Akui atau bantah klaimnya.`
+        : `Klaimmu terkirim. ${other} memutuskan untuk mengakui atau membantah.`;
+    case 'refunded':
+      return seller
+        ? 'Kamu mengakui klaimnya. Uang dikembalikan ke pembeli (simulasi).'
+        : 'Penjual mengakui klaimmu. Uangmu dikembalikan penuh (simulasi).';
+    default:
+      return 'Klaim dibantah. Uang tetap ditahan sampai Jualokal selesai meninjau.';
+  }
+}
+
+function moneyLine(stage: HandoverStage): string {
+  if (stage === 'completed') return 'Uang sudah diteruskan ke penjual (simulasi).';
+  if (stage === 'refunded') return 'Uang sudah dikembalikan ke pembeli (simulasi).';
+  return 'Uang ditahan Jualokal sampai serah terima (simulasi).';
+}
+
+type Step = { label: string; state: 'done' | 'current' | 'future' };
+
+function stepsFor(stage: HandoverStage, scheduleStatus: string, bothPresent: boolean, buyerConfirmed: boolean): Step[] {
+  const scheduled = scheduleStatus === 'accepted';
+  const steps: Step[] = [
+    { label: 'Dibayar, uang ditahan (simulasi)', state: 'done' },
+    {
+      label: 'Jadwal serah terima disepakati',
+      state: scheduled ? 'done' : 'current',
+    },
+    {
+      label: 'Keduanya tiba di titik',
+      state: bothPresent ? 'done' : scheduled ? 'current' : 'future',
+    },
+  ];
+  if (stage === 'mismatch' || stage === 'refunded' || stage === 'disputed') {
+    steps.push({ label: 'Klaim barang tidak sesuai', state: 'done' });
+    steps.push(
+      stage === 'mismatch'
+        ? { label: 'Penjual menjawab klaim', state: 'current' }
+        : stage === 'refunded'
+          ? { label: 'Uang dikembalikan ke pembeli (simulasi)', state: 'done' }
+          : {
+              label: 'Ditinjau Jualokal, uang tetap ditahan',
+              state: 'current',
+            },
+    );
+    return steps;
+  }
+  steps.push({
+    label: 'Barang diperiksa dan diterima',
+    state: buyerConfirmed ? 'done' : bothPresent ? 'current' : 'future',
+  });
+  steps.push({
+    label: 'Selesai, uang diteruskan ke penjual',
+    state: stage === 'completed' ? 'done' : buyerConfirmed ? 'current' : 'future',
+  });
+  return steps;
+}
+
+function formatMeters(m: number): string {
+  return m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')}\u00a0km` : `${m}\u00a0m`;
+}
+
+function PresenceLine({ label, present }: { label: string; present: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.line}>
+      <View
+        style={[
+          styles.presenceDot,
+          present
+            ? { backgroundColor: colors.shell, borderColor: colors.shell }
+            : { borderColor: colors.lineStrong, borderStyle: 'dashed' },
+        ]}
+      >
+        {present ? <Icon name="check" color={colors.lime} size={12} /> : null}
+      </View>
+      <Text style={[typography.caption, styles.flex, { color: present ? colors.ink : colors.muted }]}>
+        {present ? `${label} sudah di titik` : `${label} belum tiba`}
+      </Text>
+    </View>
   );
 }
 
@@ -218,16 +570,45 @@ function Perforation() {
 const NOTCH = 18;
 
 const styles = StyleSheet.create({
-  ticket: { borderRadius: radius.panel, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  ticket: {
+    borderRadius: radius.panel,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
   segment: { padding: spacing.gutter, gap: spacing.tight },
-  line: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  line: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   flex: { flex: 1 },
-  wash: { borderWidth: 1, borderRadius: 14, padding: spacing.snug, marginTop: spacing.hair },
+  wash: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: spacing.snug,
+    marginTop: spacing.hair,
+  },
+  presence: { gap: 6, marginTop: spacing.hair, paddingLeft: 2 },
+  presenceDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   item: { flexDirection: 'row', gap: spacing.snug, alignItems: 'center' },
-  thumb: { width: 64, height: 64, borderRadius: radius.thumb, overflow: 'hidden' },
+  thumb: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.thumb,
+    overflow: 'hidden',
+  },
   perforation: { height: NOTCH, justifyContent: 'center' },
   // Android hanya menggambar garis putus-putus bila keempat sisi bergaris: kotak setinggi 1px.
-  dash: { marginHorizontal: NOTCH / 2 + 6, height: 1, borderWidth: 1, borderRadius: 1, borderStyle: 'dashed' },
+  dash: {
+    marginHorizontal: NOTCH / 2 + 6,
+    height: 1,
+    borderWidth: 1,
+    borderRadius: 1,
+    borderStyle: 'dashed',
+  },
   notch: {
     position: 'absolute',
     width: NOTCH,

@@ -109,6 +109,12 @@ export type OrderSnapshot = {
   priceIdr: number;
   category: string;
   condition: string;
+  /** Purchase Snapshot: cacat, kelengkapan, dan ukuran dari listing saat dibayar (boleh kosong). */
+  defects: string | null;
+  included: string | null;
+  size: string | null;
+  /** Jumlah foto asli di `listing_photos` (0 untuk data seed). */
+  photoCount: number;
   thumb: string | null;
   photoKeys: string[];
   sellerPublicName: string;
@@ -127,6 +133,10 @@ export function orderDoc(s: OrderSnapshot, now: unknown) {
     total_idr: orderTotal(s.priceIdr),
     category: s.category,
     condition: s.condition,
+    defects: s.defects,
+    included: s.included,
+    size: s.size,
+    photo_count: s.photoCount,
     thumb: s.thumb,
     photo_keys: s.photoKeys,
     seller_public_name: s.sellerPublicName,
