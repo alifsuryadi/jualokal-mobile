@@ -5,6 +5,7 @@ import {
   getDocsFromServer,
   query,
   serverTimestamp,
+  runTransaction,
   where,
   writeBatch,
   type Timestamp,
@@ -12,6 +13,7 @@ import {
 
 import { auth, db } from './firebase';
 import type { CurrentMember } from './member';
+import { HOLD_MS } from '@/domain/checkout';
 import { snapToAreaCell, type LatLng } from '@/domain/discovery';
 import {
   anchorDoc,
@@ -20,6 +22,7 @@ import {
   photoDoc,
   photoDocId,
   publicNameOf,
+  SLOT_LIMIT,
   slotChange,
   type ValidListing,
 } from '@/domain/selling';
@@ -60,6 +63,8 @@ export type MyListing = {
   publishedAtMs: number;
   thumb: string | null;
   photoKeys: string[];
+  /** Pembeli sedang checkout (hold masih berlaku menurut jam HP). */
+  inCheckout: boolean;
 };
 
 /** Lapak milik sendiri, atau `null` kalau belum aktivasi. */
@@ -119,6 +124,9 @@ export function fetchMyListings(): Promise<MyListing[]> {
             publishedAtMs: (data.published_at as Timestamp | undefined)?.toMillis() ?? 0,
             thumb: (data.thumb as string | undefined) ?? null,
             photoKeys: (data.photo_keys as string[] | undefined) ?? [],
+            inCheckout:
+              Boolean(data.hold_buyer_id) &&
+              ((data.hold_started_at as Timestamp | undefined)?.toMillis() ?? 0) + HOLD_MS > Date.now(),
           };
         })
         .sort((a, b) => b.publishedAtMs - a.publishedAtMs);
@@ -128,7 +136,10 @@ export function fetchMyListings(): Promise<MyListing[]> {
 
 export type EncodedPhoto = { data: string };
 
-/** Pasang listing: 3–5 foto + listing + counter slot, satu batch. */
+/**
+ * Pasang listing: 3–5 foto + listing + counter slot. Transaksi membaca angka slot terbaru dulu,
+ * karena penjualan oleh pembeli juga mengubah counter (angka di layar bisa sudah basi).
+ */
 export function publishListing(input: {
   lapak: MyLapak;
   listing: ValidListing;
@@ -137,39 +148,68 @@ export function publishListing(input: {
 }): Promise<string> {
   const uid = requireUid();
   const listingId = doc(collection(db, 'listings')).id;
-  const now = serverTimestamp();
-  const batch = writeBatch(db);
-  input.photos.forEach((photo, index) => {
-    batch.set(
-      doc(db, 'listing_photos', photoDocId(listingId, index)),
-      photoDoc({ listingId, sellerId: uid, index, data: photo.data }, now),
-    );
-  });
-  batch.set(
-    doc(db, 'listings', listingId),
-    listingDoc(
-      {
-        listingId,
-        sellerId: uid,
-        listing: input.listing,
-        photoCount: input.photos.length,
-        thumb: input.thumb,
-        area: input.lapak.area,
-      },
-      now,
-    ),
-  );
-  batch.update(doc(db, 'lapak', uid), slotChange(input.lapak.activeListingCount, listingId, 1, now));
-  return withTimeout(batch.commit()).then(() => listingId);
+  const lapakRef = doc(db, 'lapak', uid);
+  return withTimeout(
+    runTransaction(db, async (tx) => {
+      const lapak = await tx.get(lapakRef);
+      const count = (lapak.data()?.active_listing_count as number | undefined) ?? 0;
+      if (count >= SLOT_LIMIT) throw new SlotError();
+      const now = serverTimestamp();
+      input.photos.forEach((photo, index) => {
+        tx.set(
+          doc(db, 'listing_photos', photoDocId(listingId, index)),
+          photoDoc({ listingId, sellerId: uid, index, data: photo.data }, now),
+        );
+      });
+      tx.set(
+        doc(db, 'listings', listingId),
+        listingDoc(
+          {
+            listingId,
+            sellerId: uid,
+            listing: input.listing,
+            photoCount: input.photos.length,
+            thumb: input.thumb,
+            area: input.lapak.area,
+          },
+          now,
+        ),
+      );
+      tx.update(lapakRef, slotChange(count, listingId, 1, now));
+    }),
+  ).then(() => listingId);
 }
 
-/** Tarik listing dari etalase; slotnya kembali. */
-export function withdrawListing(listingId: string, activeListingCount: number): Promise<void> {
+export class SlotError extends Error {
+  constructor() {
+    super('Kelima slot sudah terpakai.');
+    this.name = 'SlotError';
+  }
+}
+
+export class HeldError extends Error {
+  constructor() {
+    super('Barang sedang di-checkout pembeli.');
+    this.name = 'HeldError';
+  }
+}
+
+/** Tarik listing dari etalase; slotnya kembali. Ditolak selama pembeli sedang checkout. */
+export function withdrawListing(listingId: string): Promise<void> {
   const uid = requireUid();
-  const batch = writeBatch(db);
-  batch.update(doc(db, 'listings', listingId), { status: 'withdrawn' });
-  batch.update(doc(db, 'lapak', uid), slotChange(activeListingCount, listingId, -1, serverTimestamp()));
-  return withTimeout(batch.commit());
+  const lapakRef = doc(db, 'lapak', uid);
+  const listingRef = doc(db, 'listings', listingId);
+  return withTimeout(
+    runTransaction(db, async (tx) => {
+      const [lapak, listing] = await Promise.all([tx.get(lapakRef), tx.get(listingRef)]);
+      const data = listing.data() as { hold_buyer_id?: string | null; hold_started_at?: Timestamp | null } | undefined;
+      const started = data?.hold_started_at?.toMillis() ?? null;
+      if (data?.hold_buyer_id && started !== null && started + HOLD_MS > Date.now()) throw new HeldError();
+      const count = (lapak.data()?.active_listing_count as number | undefined) ?? 0;
+      tx.update(listingRef, { status: 'withdrawn' });
+      tx.update(lapakRef, slotChange(count, listingId, -1, serverTimestamp()));
+    }),
+  );
 }
 
 /** Satu foto penuh untuk layar detail (data URI JPEG), atau `null` kalau tidak ada. */

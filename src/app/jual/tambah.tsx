@@ -16,7 +16,7 @@ import {
   type DraftErrors,
 } from '@/domain/selling';
 import { preparePhoto, type PreparedPhoto } from '@/lib/photos';
-import { fetchMyLapak, publishListing, type MyLapak } from '@/lib/selling';
+import { fetchMyLapak, publishListing, SlotError, type MyLapak } from '@/lib/selling';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
 /**
@@ -138,7 +138,9 @@ export default function TambahBarang() {
       if (__DEV__) console.warn('Pasang barang gagal:', error);
       const message = error instanceof Error ? error.message : '';
       setSubmitError(
-        message.startsWith('Foto')
+        error instanceof SlotError
+          ? 'Kelima slot sudah terpakai. Tarik salah satu barang dulu.'
+          : message.startsWith('Foto')
           ? `${message} Coba foto lain.`
           : 'Barang belum bisa dipasang. Pastikan HP terhubung ke server, lalu coba lagi.',
       );
