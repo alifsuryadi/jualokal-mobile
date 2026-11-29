@@ -20,6 +20,7 @@ import { ActionBar, BackButton, Button, Helper, Notice } from '@/components/ui';
 import { categoryLabel, conditionLabel, isCategoryId, isDistanceBand, sellerInitials } from '@/domain/discovery';
 import { fetchListingDetail, type DetailResult } from '@/lib/discovery';
 import { claimability } from '@/domain/checkout';
+import { tierOf } from '@/domain/tier';
 import { fetchListingPhoto } from '@/lib/selling';
 import { useSession } from '@/lib/session';
 import { radius, spacing, typography, useTheme } from '@/theme';
@@ -123,6 +124,9 @@ export default function DetailBarang() {
     { label: 'Ukuran', value: listing.size },
   ].filter((fact): fact is { label: string; value: string } => Boolean(fact.value));
 
+  // Trust Summary: hanya tier saat ini yang terlihat orang lain (CONTEXT.md › Tier Progress).
+  const sellerTier = tierOf({ handovers: lapak.successfulHandoverCount, partners: lapak.transactionPartnerCount }).label;
+
   return (
     <View style={[styles.fill, { backgroundColor: colors.canvas }]}>
       <ScrollView
@@ -145,7 +149,7 @@ export default function DetailBarang() {
 
           <View
             accessible
-            accessibilityLabel={`Dijual ${lapak.publicName}, terverifikasi, ${lapak.successfulHandoverCount} serah terima dengan ${lapak.transactionPartnerCount} pembeli${band ? `, jarak ${band}` : ''}`}
+            accessibilityLabel={`Dijual ${lapak.publicName}, tier ${sellerTier}, ${lapak.successfulHandoverCount} serah terima dengan ${lapak.transactionPartnerCount} orang${band ? `, jarak ${band}` : ''}`}
             style={[styles.seller, { backgroundColor: colors.surface, borderColor: colors.line }]}
           >
             <View style={[styles.avatar, { backgroundColor: colors.bed, borderColor: colors.line }]}>
@@ -155,8 +159,7 @@ export default function DetailBarang() {
               {/* Aturan Dua Puluh Satu: di bawah 21px nama penjual memakai font platform 600. */}
               <Text style={[styles.sellerName, { color: colors.ink }]}>{lapak.publicName}</Text>
               <Text style={[typography.caption, { color: colors.muted }]}>
-                Terverifikasi, {lapak.successfulHandoverCount} serah terima dengan {lapak.transactionPartnerCount}{' '}
-                pembeli
+                {sellerTier}, {lapak.successfulHandoverCount} serah terima dengan {lapak.transactionPartnerCount} orang
               </Text>
             </View>
             {band ? <BandChip band={band} /> : null}

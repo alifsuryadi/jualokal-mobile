@@ -11,7 +11,9 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 
+import { slotQuota } from '@/domain/tier';
 import { auth, db } from './firebase';
+import { statsOf } from './tier';
 import type { CurrentMember } from './member';
 import { HOLD_MS } from '@/domain/checkout';
 import { snapToAreaCell, type LatLng } from '@/domain/discovery';
@@ -22,7 +24,6 @@ import {
   photoDoc,
   photoDocId,
   publicNameOf,
-  SLOT_LIMIT,
   slotChange,
   type ValidListing,
 } from '@/domain/selling';
@@ -52,6 +53,9 @@ function requireUid(): string {
 export type MyLapak = {
   publicName: string;
   activeListingCount: number;
+  /** Kuota barang aktif: tier (5/10/20) + slot tambahan berbayar. */
+  slotQuota: number;
+  extraSlots: number;
   area: { lat: number; lng: number };
 };
 
@@ -71,12 +75,19 @@ export type MyListing = {
 export function fetchMyLapak(): Promise<MyLapak | null> {
   return withTimeout(
     (async () => {
-      const snap = await getDocFromServer(doc(db, 'lapak', requireUid()));
+      const uid = requireUid();
+      const [snap, profile] = await Promise.all([
+        getDocFromServer(doc(db, 'lapak', uid)),
+        getDocFromServer(doc(db, 'member_profiles', uid)),
+      ]);
       if (!snap.exists()) return null;
       const data = snap.data();
+      const extraSlots = (data.extra_slots as number | undefined) ?? 0;
       return {
         publicName: data.public_name as string,
         activeListingCount: (data.active_listing_count as number | undefined) ?? 0,
+        slotQuota: slotQuota(statsOf(profile.data()), extraSlots),
+        extraSlots,
         area: { lat: data.area_lat as number, lng: data.area_lng as number },
       };
     })(),
@@ -151,9 +162,10 @@ export function publishListing(input: {
   const lapakRef = doc(db, 'lapak', uid);
   return withTimeout(
     runTransaction(db, async (tx) => {
-      const lapak = await tx.get(lapakRef);
+      const [lapak, profile] = await Promise.all([tx.get(lapakRef), tx.get(doc(db, 'member_profiles', uid))]);
       const count = (lapak.data()?.active_listing_count as number | undefined) ?? 0;
-      if (count >= SLOT_LIMIT) throw new SlotError();
+      const quota = slotQuota(statsOf(profile.data()), (lapak.data()?.extra_slots as number | undefined) ?? 0);
+      if (count >= quota) throw new SlotError();
       const now = serverTimestamp();
       input.photos.forEach((photo, index) => {
         tx.set(
@@ -182,7 +194,7 @@ export function publishListing(input: {
 
 export class SlotError extends Error {
   constructor() {
-    super('Kelima slot sudah terpakai.');
+    super('Semua slot sudah terpakai.');
     this.name = 'SlotError';
   }
 }

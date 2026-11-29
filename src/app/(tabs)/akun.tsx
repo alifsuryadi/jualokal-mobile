@@ -1,24 +1,45 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { TabScreen } from '@/components/TabScreen';
-import { Button, Helper } from '@/components/ui';
+import { Button, Helper, Notice } from '@/components/ui';
 import { sellerInitials } from '@/domain/discovery';
-import { publicName, type BuyerTier } from '@/lib/member';
+import { TIERS, type MemberStats } from '@/domain/tier';
+import { publicName } from '@/lib/member';
 import { useSession } from '@/lib/session';
+import { fetchMyTier, settleMyOrders, type MyTier } from '@/lib/tier';
 import { radius, spacing, touch, typography, useTheme } from '@/theme';
 
-/** Nama tier mengikuti web saat ini; nama baru (Basic/Verified/Trusted) belum diputuskan. */
-const tierLabel: Record<BuyerTier, string> = {
-  verified_buyer: 'Pembeli terverifikasi',
-  reliable_buyer: 'Pembeli andal',
-  trusted_buyer: 'Pembeli tepercaya',
-};
+/**
+ * Akun: identitas publik, tangga tier (prototipe "Akun dan tier": rung saat ini lime wash,
+ * rung berikutnya dengan progres, rung terkunci), lalu fakta akun. Tier dihitung dari serah
+ * terima yang selesai dengan orang berbeda; pesanan yang sudah berakhir di-settle dulu.
+ */
+
+type State = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; tier: MyTier };
 
 export default function AkunScreen() {
   const { member, signOut } = useSession();
   const { colors } = useTheme();
   const [busy, setBusy] = useState(false);
+  const [state, setState] = useState<State>({ kind: 'loading' });
+
+  const load = useCallback(async () => {
+    try {
+      await settleMyOrders().catch(() => 0);
+      setState({ kind: 'ready', tier: await fetchMyTier() });
+    } catch {
+      setState({ kind: 'failed' });
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   if (!member) return null;
   const name = publicName(member) ?? '';
@@ -28,10 +49,16 @@ export default function AkunScreen() {
     await signOut();
   }
 
+  const tier = state.kind === 'ready' ? state.tier : null;
   const rows: [string, string][] = [
     ['Status', member.identityVerified ? 'Terverifikasi (simulasi)' : 'Belum terverifikasi'],
-    ['Tier', tierLabel[member.buyerTier]],
-    ['Serah terima', `${member.successfulHandoverCount} dengan ${member.transactionPartnerCount} anggota`],
+    ...(tier
+      ? ([
+          ['Serah terima selesai', `${tier.stats.handovers} dengan ${tier.stats.partners} orang`],
+          ['Pembelian berjalan', `${tier.activePurchaseCount} dari ${tier.purchaseLimit}`],
+          ...(tier.lapak ? [['Slot barang', `${tier.lapak.activeListingCount} dari ${tier.lapak.slotQuota}`]] : []),
+        ] as [string, string][])
+      : []),
     ['Email', member.email],
   ];
 
@@ -48,6 +75,22 @@ export default function AkunScreen() {
           </View>
         </View>
 
+        {state.kind === 'loading' ? <ActivityIndicator color={colors.muted} accessibilityLabel="Memuat tier" /> : null}
+        {state.kind === 'failed' ? (
+          <View style={styles.block}>
+            <Notice>Tier belum bisa dimuat. Pastikan HP terhubung ke server, lalu coba lagi.</Notice>
+            <Button label="Coba lagi" variant="secondary" onPress={load} />
+          </View>
+        ) : null}
+        {tier ? (
+          <>
+            <Text accessibilityRole="header" style={[typography.titleSection, { color: colors.ink }]}>
+              Kamu di tier {tier.tier.label}
+            </Text>
+            <TierLadder stats={tier.stats} />
+          </>
+        ) : null}
+
         <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.line }]}>
           {rows.map(([label, value], i) => (
             <View
@@ -62,7 +105,7 @@ export default function AkunScreen() {
           ))}
         </View>
 
-        <Helper>Tier, profil lengkap, laporan keamanan, dan pengaturan bahasa menyusul.</Helper>
+        <Helper>Profil lengkap, laporan keamanan, dan pengaturan bahasa menyusul.</Helper>
 
         <Button variant="secondary" label="Keluar" onPress={handleSignOut} loading={busy} />
       </View>
@@ -70,8 +113,103 @@ export default function AkunScreen() {
   );
 }
 
+function benefits(t: (typeof TIERS)[number]): string {
+  return `beli ${t.purchaseLimit} barang sekaligus, pasang ${t.slotQuota} barang`;
+}
+
+/** Kalimat syarat yang tersisa menuju tier berikutnya. */
+function remainingCopy(stats: MemberStats, t: (typeof TIERS)[number]): string {
+  const needHandovers = Math.max(0, t.minHandovers - stats.handovers);
+  const needPartners = Math.max(0, t.minPartners - stats.partners);
+  if (needHandovers > 0 && needPartners > 0) {
+    return `Selesaikan ${needHandovers} serah terima lagi, dengan ${needPartners} orang yang belum pernah bertransaksi denganmu.`;
+  }
+  if (needHandovers > 0) return `Selesaikan ${needHandovers} serah terima lagi.`;
+  return `Serah terima dengan ${needPartners} orang yang belum pernah bertransaksi denganmu.`;
+}
+
+/** Tier Ladder (prototipe): tiap rung = satu tier; yang saat ini lime wash, berikutnya dengan progres. */
+function TierLadder({ stats }: { stats: MemberStats }) {
+  const { colors } = useTheme();
+  const currentIndex = TIERS.reduce(
+    (found, t, i) => (stats.handovers >= t.minHandovers && stats.partners >= t.minPartners ? i : found),
+    0,
+  );
+  return (
+    <View style={[styles.ladder, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+      {TIERS.map((t, i) => {
+        const kind = i < currentIndex ? 'done' : i === currentIndex ? 'current' : i === currentIndex + 1 ? 'next' : 'locked';
+        const progress =
+          (Math.min(stats.handovers, t.minHandovers) + Math.min(stats.partners, t.minPartners)) /
+          Math.max(1, t.minHandovers + t.minPartners);
+        return (
+          <View
+            key={t.id}
+            style={[
+              styles.rung,
+              i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+              kind === 'current' && { backgroundColor: colors.limeSoft },
+            ]}
+          >
+            <View
+              style={[
+                styles.badge,
+                kind === 'current' || kind === 'done'
+                  ? { backgroundColor: colors.shell }
+                  : kind === 'next'
+                    ? { backgroundColor: colors.bed, borderWidth: 1.5, borderColor: colors.lineStrong }
+                    : { backgroundColor: colors.bed },
+              ]}
+            >
+              <Icon
+                name={kind === 'current' || kind === 'done' ? 'check' : kind === 'next' ? 'hand' : 'lock'}
+                color={kind === 'current' || kind === 'done' ? colors.lime : kind === 'next' ? colors.ink : colors.muted}
+                size={18}
+              />
+            </View>
+            <View style={styles.rungText}>
+              <View style={styles.rungHead}>
+                <Text style={[styles.rungName, { color: kind === 'locked' ? colors.muted : colors.ink }]}>{t.label}</Text>
+                {kind === 'current' ? (
+                  <View style={[styles.youTag, { backgroundColor: colors.shell }]}>
+                    <Text style={[styles.youTagText, { color: colors.lime }]}>Tier kamu</Text>
+                  </View>
+                ) : null}
+              </View>
+              {kind === 'current' ? (
+                <Text style={[typography.caption, { color: colors.ink }]}>
+                  Bisa {benefits(t)}.
+                </Text>
+              ) : kind === 'done' ? (
+                <Text style={[typography.caption, { color: colors.muted }]}>Sudah terlewati.</Text>
+              ) : kind === 'next' ? (
+                <>
+                  <Text style={[typography.caption, { color: colors.muted }]}>{remainingCopy(stats, t)}</Text>
+                  <View
+                    accessible
+                    accessibilityLabel={`${stats.handovers} dari ${t.minHandovers} serah terima, ${stats.partners} dari ${t.minPartners} orang`}
+                    style={[styles.progress, { backgroundColor: colors.line }]}
+                  >
+                    <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: colors.shell }]} />
+                  </View>
+                  <Text style={[typography.caption, { color: colors.muted }]}>Membuka: {benefits(t)}.</Text>
+                </>
+              ) : (
+                <Text style={[typography.caption, { color: colors.muted }]}>
+                  Setelah {t.minHandovers} serah terima dengan {t.minPartners} orang berbeda. Membuka: {benefits(t)}.
+                </Text>
+              )}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.gutter, gap: spacing.gutter },
+  block: { gap: spacing.snug },
   person: { flexDirection: 'row', alignItems: 'center', gap: spacing.snug, marginTop: spacing.tight },
   avatar: {
     width: 56,
@@ -82,6 +220,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   personText: { flex: 1, gap: 2 },
+  ladder: { borderRadius: radius.panel, borderWidth: 1, overflow: 'hidden' },
+  rung: { flexDirection: 'row', gap: spacing.snug, paddingVertical: 14, paddingHorizontal: spacing.gutter },
+  badge: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  rungText: { flex: 1, gap: 2 },
+  rungHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rungName: { fontSize: 17, fontWeight: '600' },
+  youTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
+  youTagText: { fontSize: 12, fontWeight: '600' },
+  progress: { height: 8, borderRadius: 4, overflow: 'hidden', marginVertical: 6 },
+  progressFill: { height: '100%' },
   list: { borderWidth: 1, borderRadius: radius.card, paddingHorizontal: 14 },
   row: {
     minHeight: touch.listRow,

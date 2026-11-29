@@ -8,6 +8,7 @@ import { doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'fir
 
 import { snapToAreaCell } from '../src/domain/discovery.ts';
 import { holdChange, holdRelease, orderDoc } from '../src/domain/checkout.ts';
+import { purchaseCountChange } from '../src/domain/tier.ts';
 import { lapakDoc, listingDoc, slotChange } from '../src/domain/selling.ts';
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080').split(':');
@@ -57,12 +58,12 @@ const listing = {
 };
 
 /** Seller rani dengan 1 listing aktif L1 (slot 1), pembeli budi dan citra, citra2 belum verifikasi. */
-async function seed({ hold = null } = {}) {
+async function seed({ hold = null, buyer = {} } = {}) {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const s = ctx.firestore();
     await setDoc(doc(s, 'member_profiles', 'rani'), profile('rani', 'Rani', 'W'));
-    await setDoc(doc(s, 'member_profiles', 'budi'), profile('budi', 'Budi', null));
+    await setDoc(doc(s, 'member_profiles', 'budi'), profile('budi', 'Budi', null, buyer));
     await setDoc(doc(s, 'member_profiles', 'citra'), profile('citra', 'Citra', 'A'));
     await setDoc(doc(s, 'member_profiles', 'dodi'), profile('dodi', 'Dodi', null, { identity_verification_status: 'unverified' }));
     await setDoc(doc(s, 'lapak', 'rani'), {
@@ -96,9 +97,14 @@ const snapshot = (buyerId, buyerName, overrides = {}) => ({
 });
 
 /** Bayar seperti app: pesanan + listing terjual + slot seller turun, satu tulisan. */
-function pay(uid, buyerName, { order = {}, skipOrder = false, skipSold = false, skipSlot = false, snap = {} } = {}) {
+function pay(
+  uid,
+  buyerName,
+  { order = {}, skipOrder = false, skipSold = false, skipSlot = false, skipCount = false, activeBefore = 0, snap = {} } = {},
+) {
   const s = db(uid);
   const batch = writeBatch(s);
+  if (!skipCount) batch.update(doc(s, 'member_profiles', uid), purchaseCountChange(activeBefore, 'L1', now()));
   if (!skipOrder) batch.set(doc(s, 'orders', 'L1'), { ...orderDoc(snapshot(uid, buyerName, snap), now()), ...order });
   if (!skipSold) batch.update(doc(s, 'listings', 'L1'), { status: 'sold' });
   if (!skipSlot) batch.update(doc(s, 'lapak', 'rani'), slotChange(1, 'L1', -1, now()));
@@ -172,6 +178,8 @@ describe('bayar simulasi', () => {
   test('pesanan tanpa listing terjual ditolak', () => assertFails(pay('budi', 'Budi', { skipSold: true })));
   test('listing terjual tanpa pesanan ditolak', () => assertFails(pay('budi', 'Budi', { skipOrder: true })));
   test('bayar tanpa mengurangi slot seller ditolak', () => assertFails(pay('budi', 'Budi', { skipSlot: true })));
+  test('bayar tanpa menaikkan pembelian aktif ditolak', () => assertFails(pay('budi', 'Budi', { skipCount: true })));
+  test('pembelian aktif palsu (tidak +1) ditolak', () => assertFails(pay('budi', 'Budi', { activeBefore: -1 })));
   test('biaya layanan salah ditolak', () => assertFails(pay('budi', 'Budi', { order: { fee_idr: 20, total_idr: PRICE + 20 } })));
   test('total salah ditolak', () => assertFails(pay('budi', 'Budi', { order: { total_idr: PRICE } })));
   test('harga snapshot palsu ditolak', () =>
@@ -214,5 +222,21 @@ describe('slot dan pesanan', () => {
     await seed({ hold: { buyerId: 'budi', agoMs: MIN } });
     await assertSucceeds(pay('budi', 'Budi'));
     await assertFails(updateDoc(doc(db('budi'), 'orders', 'L1'), { status: 'completed' }));
+  });
+});
+
+describe('batas pembelian saat bayar', () => {
+  // Hold kedua bisa didapat selagi hitungan masih 0; yang menahan bayar kedua adalah batas tier.
+  const live = { hold: { buyerId: 'budi', agoMs: MIN } };
+  test('Basic dengan 1 pembelian berjalan tidak bisa membayar yang kedua', async () => {
+    await seed({ ...live, buyer: { active_purchase_count: 1 } });
+    await assertFails(pay('budi', 'Budi', { activeBefore: 1 }));
+  });
+  test('Verified dengan 1 pembelian berjalan boleh membayar yang kedua', async () => {
+    await seed({
+      ...live,
+      buyer: { active_purchase_count: 1, successful_handover_count: 3, transaction_partner_count: 3, partner_ids: ['a', 'b', 'c'] },
+    });
+    await assertSucceeds(pay('budi', 'Budi', { activeBefore: 1 }));
   });
 });

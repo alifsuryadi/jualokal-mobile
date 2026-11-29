@@ -15,6 +15,7 @@ import {
   type HandoverStage,
 } from '@/domain/handover';
 import { formatWindow } from '@/domain/schedule';
+import { FINAL_ORDER_STATUSES } from '@/domain/tier';
 import {
   checkIn,
   confirmAsSeller,
@@ -23,6 +24,7 @@ import {
   watchTransaction,
   type Transaction,
 } from '@/lib/transaction';
+import { canReleasePurchase, releaseStuckPurchase, settleMyOrders } from '@/lib/tier';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
 /**
@@ -33,7 +35,15 @@ import { radius, spacing, typography, useTheme } from '@/theme';
  * serahkan barang (penjual), dan jawab klaim (penjual).
  */
 
-type Busy = 'accepted' | 'change_requested' | 'checkin' | 'handover' | 'acknowledged' | 'contested' | null;
+type Busy =
+  | 'accepted'
+  | 'change_requested'
+  | 'checkin'
+  | 'handover'
+  | 'acknowledged'
+  | 'contested'
+  | 'release'
+  | null;
 
 export default function DetailTransaksi() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -60,6 +70,12 @@ export default function DetailTransaksi() {
       clearInterval(timer);
     };
   }, [orderId]);
+
+  // Pesanan berakhir: hitung ke tier dan batas pembelian milikku (settle profil sendiri, diam-diam).
+  const finalStatus = tx !== 'loading' && tx !== 'failed' && tx !== null && isFinalOrder(tx.status) ? tx.status : null;
+  useEffect(() => {
+    if (finalStatus) void settleMyOrders().catch(() => 0);
+  }, [finalStatus]);
 
   async function run(kind: Exclude<Busy, null>, action: () => Promise<unknown>, failure: string) {
     setBusy(kind);
@@ -126,6 +142,21 @@ export default function DetailTransaksi() {
       setError('Kehadiran belum tercatat. Pastikan HP terhubung ke server dan waktunya masih berlaku.');
     }
     setBusy(null);
+  }
+
+  function confirmRelease() {
+    Alert.alert(
+      'Lepas dari batas pembelian?',
+      'Batas serah terima sudah lewat. Pesanan ini tidak lagi dihitung sebagai pembelian berjalan, jadi kamu bisa membeli barang lain. Uang tetap ditahan (simulasi) dan transaksinya tidak dibatalkan.',
+      [
+        { text: 'Batal', style: 'cancel' },
+        {
+          text: 'Lepas',
+          onPress: () =>
+            run('release', () => releaseStuckPurchase(orderId), 'Belum berhasil. Pastikan HP terhubung ke server.'),
+        },
+      ],
+    );
   }
 
   function confirmHandover() {
@@ -282,6 +313,14 @@ export default function DetailTransaksi() {
           {actions}
           {actionHelper ? <Helper center>{actionHelper}</Helper> : null}
           {chatButton}
+          {!seller && canReleasePurchase(t, now) ? (
+            <Button
+              label="Lepas dari batas pembelian"
+              variant="text"
+              onPress={confirmRelease}
+              loading={busy === 'release'}
+            />
+          ) : null}
         </>
       }
     >
@@ -426,6 +465,10 @@ export default function DetailTransaksi() {
       </View>
     </Screen>
   );
+}
+
+function isFinalOrder(status: string): boolean {
+  return (FINAL_ORDER_STATUSES as readonly string[]).includes(status);
 }
 
 function stageTitle(stage: HandoverStage, seller: boolean, other: string, scheduleStatus: string): string {

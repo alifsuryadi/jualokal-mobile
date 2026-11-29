@@ -75,6 +75,8 @@ export type Transaction = {
   sellerPresent: boolean;
   buyerConfirmed: boolean;
   completedAtMs: number | null;
+  /** Pembeli sudah melepas pesanan macet ini dari hitungan pembelian aktif. */
+  released: boolean;
   mismatch: { reason: string; note: string; response: string | null } | null;
   schedule: {
     status: ScheduleStatus;
@@ -111,6 +113,7 @@ function toTransaction(id: string, data: Record<string, unknown>, uid: string): 
     sellerPresent: data.presence_seller_at !== undefined,
     buyerConfirmed: data.buyer_confirmed_at !== undefined,
     completedAtMs: ts(data.completed_at),
+    released: data.released_buyer === true,
     mismatch:
       typeof data.mismatch_reason === 'string'
         ? {
