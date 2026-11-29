@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { formatPriceFull } from '@/components/beranda/ItemCard';
 import { EmptyState } from '@/components/EmptyState';
@@ -113,12 +113,18 @@ function OrderRow({ order, now, last }: { order: Order; now: number; last: boole
   const buyer = order.role === 'buyer';
 
   return (
-    <View
-      accessible
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Buka detail transaksi"
+      onPress={() => router.push({ pathname: '/transaksi/[id]', params: { id: order.id } })}
       accessibilityLabel={`${order.title}, ${formatPriceFull(buyer ? order.totalIdr : order.priceIdr)}, ${
         buyer ? `dari ${order.sellerPublicName}` : `untuk ${order.buyerPublicName}`
       }, serah terima sebelum ${formatDeadline(deadline)}`}
-      style={[styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line }]}
+      style={({ pressed }) => [
+        styles.row,
+        !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+        pressed && { opacity: 0.85 },
+      ]}
     >
       <View style={[styles.thumb, { backgroundColor: colors.photo }]}>
         <ListingImage thumb={order.thumb} photoKeys={order.photoKeys} />
@@ -143,7 +149,7 @@ function OrderRow({ order, now, last }: { order: Order; now: number; last: boole
           </Text>
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
