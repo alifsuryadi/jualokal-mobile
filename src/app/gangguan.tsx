@@ -28,8 +28,14 @@ export default function Gangguan() {
       <Body muted>
         Akunmu masih tersimpan, tapi data profil belum bisa dimuat dari server.
       </Body>
-      <Notice>Pastikan HP satu Wi-Fi dengan laptop dan emulator Firebase sedang berjalan.</Notice>
-      <Helper>Server: {EMULATOR_HOST}</Helper>
+      {EMULATOR_HOST ? (
+        <>
+          <Notice>Pastikan HP satu Wi-Fi dengan laptop dan emulator Firebase sedang berjalan.</Notice>
+          <Helper>Server: {EMULATOR_HOST}</Helper>
+        </>
+      ) : (
+        <Notice>Pastikan HP tersambung ke internet, lalu coba lagi.</Notice>
+      )}
     </Screen>
   );
 }

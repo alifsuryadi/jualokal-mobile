@@ -7,7 +7,7 @@ import {
 } from 'firebase/auth';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { auth } from './firebase';
+import { auth, USES_EMULATOR } from './firebase';
 import { completeSimulatedVerification, ensureMemberProfile, errorCode, type CurrentMember } from './member';
 
 /**
@@ -195,7 +195,9 @@ export function friendlyAuthError(error: unknown): string {
       return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
     case 'auth/network-request-failed':
     case 'member/unavailable':
-      return 'Belum bisa terhubung ke server. Pastikan HP satu Wi-Fi dengan laptop yang menjalankan emulator.';
+      return USES_EMULATOR
+        ? 'Belum bisa terhubung ke server. Pastikan HP satu Wi-Fi dengan laptop yang menjalankan emulator.'
+        : 'Belum bisa terhubung ke server. Pastikan HP tersambung ke internet, lalu coba lagi.';
     default:
       return 'Ada yang tidak beres. Coba lagi sebentar lagi.';
   }
