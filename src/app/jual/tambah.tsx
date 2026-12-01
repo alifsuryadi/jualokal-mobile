@@ -25,7 +25,7 @@ import { radius, spacing, typography, useTheme } from '@/theme';
  */
 
 export default function TambahBarang() {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const [lapak, setLapak] = useState<MyLapak | null | 'loading' | 'failed'>('loading');
   const [photos, setPhotos] = useState<PreparedPhoto[]>([]);
   const [processing, setProcessing] = useState<string | null>(null);
@@ -164,8 +164,8 @@ export default function TambahBarang() {
     );
   }
 
-  const selectedBg = scheme === 'dark' ? colors.lime : colors.shell;
-  const selectedText = scheme === 'dark' ? colors.onLime : colors.onShell;
+  const selectedBg = colors.selected;
+  const selectedText = colors.onSelected;
 
   const chips = (
     options: readonly { id: string; label: string }[],
@@ -185,7 +185,7 @@ export default function TambahBarang() {
               styles.chip,
               {
                 backgroundColor: selected ? selectedBg : colors.surface,
-                borderColor: selected ? selectedBg : colors.lineStrong,
+                borderColor: selected ? colors.selectedLine : colors.lineStrong,
               },
             ]}
           >

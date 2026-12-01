@@ -117,12 +117,12 @@ export default function LapakScreen() {
               styles.fab,
               // Aksi utama di mode terang = forest (sama dengan tombol utama dan pil tab aktif);
               // lime hanya untuk yang "live" di atas forest. Di mode gelap aksi utama = lime.
-              { backgroundColor: dark ? colors.lime : colors.shell },
+              { backgroundColor: colors.primary },
               pressed && { transform: [{ scale: 0.97 }] },
             ]}
           >
-            <Text style={[styles.fabPlus, { color: dark ? colors.onLime : colors.photo }]}>+</Text>
-            <Text style={[typography.button, { color: dark ? colors.onLime : colors.photo }]}>Tambah barang</Text>
+            <Text style={[styles.fabPlus, { color: dark ? colors.onPrimary : colors.photo }]}>+</Text>
+            <Text style={[typography.button, { color: dark ? colors.onPrimary : colors.photo }]}>Tambah barang</Text>
           </Pressable>
         ) : null
       }

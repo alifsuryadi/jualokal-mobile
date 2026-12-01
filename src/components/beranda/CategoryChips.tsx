@@ -14,14 +14,13 @@ export function CategoryChips({
   value: CategoryFilter;
   onChange: (value: CategoryFilter) => void;
 }) {
-  const { colors, scheme } = useTheme();
-  const dark = scheme === 'dark';
+  const { colors } = useTheme();
 
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       {OPTIONS.map((option) => {
         const selected = option.id === value;
-        const selectedBg = dark ? colors.lime : colors.shell;
+        const selectedBg = colors.selected;
         return (
           <Pressable
             key={option.id}
@@ -32,12 +31,12 @@ export function CategoryChips({
               styles.chip,
               {
                 backgroundColor: selected ? selectedBg : colors.surface,
-                borderColor: selected ? selectedBg : colors.lineStrong,
+                borderColor: selected ? colors.selectedLine : colors.lineStrong,
               },
             ]}
           >
             <Text
-              style={[typography.labelChip, { color: selected ? (dark ? colors.onLime : colors.onShell) : colors.ink }]}
+              style={[typography.labelChip, { color: selected ? colors.onSelected : colors.ink }]}
             >
               {option.label}
             </Text>

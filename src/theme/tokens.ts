@@ -44,6 +44,12 @@ export const lightColors = {
   mapPark: '#cfe6cf',
   mapArea: 'rgba(23,60,43,0.10)',
   you: '#2f6fe0',
+  // Peran semantik: isian aksi utama, dan pilihan aktif (chip/tab). Di terang keduanya forest.
+  primary: '#173c2b',
+  onPrimary: '#f4fbef',
+  selected: '#173c2b',
+  onSelected: '#f4fbef',
+  selectedLine: '#173c2b',
 } as const;
 
 export type ColorName = keyof typeof lightColors;
@@ -51,8 +57,10 @@ export type Colors = Record<ColorName, string>;
 
 export const darkColors: Colors = {
   ...fixed,
-  canvas: '#0e1912',
-  surface: '#15241b',
+  // Sedikit di atas hitam dan teks sedikit di bawah putih: kontras tetap tinggi (13:1) tanpa
+  // berpendar di mata saat dibaca lama.
+  canvas: '#121d16',
+  surface: '#19281f',
   shell: '#1d3326',
   onShell: '#e8f2e1',
   limeSoft: '#2a3d1a',
@@ -61,8 +69,8 @@ export const darkColors: Colors = {
   bedAlt: '#1b2a20',
   photo: '#e4dccb',
   photoAlt: '#d8d0bd',
-  ink: '#e8f2e1',
-  muted: '#b0c3b5',
+  ink: '#dbe6d5',
+  muted: '#a3b5a8',
   line: 'rgba(204,251,94,0.14)',
   lineStrong: 'rgba(204,251,94,0.28)',
   focus: '#ccfb5e',
@@ -76,6 +84,13 @@ export const darkColors: Colors = {
   mapPark: '#1d3426',
   mapArea: 'rgba(204,251,94,0.12)',
   you: '#6ea2ff',
+  // Gelap: lime penuh hanya untuk SATU aksi utama, dan lebih dalam dari lime murni supaya
+  // tidak menyilaukan. Pilihan aktif = wash lumut dengan tinta dan garis lime (bukan bidang lime).
+  primary: '#b4da5a',
+  onPrimary: '#173c2b',
+  selected: '#2b4220',
+  onSelected: '#ccfb5e',
+  selectedLine: '#6e9436',
 };
 
 /**

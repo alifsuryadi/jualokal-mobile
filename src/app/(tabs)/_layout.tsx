@@ -28,11 +28,11 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
 
   const dark = scheme === 'dark';
-  // Tab aktif = ubin logo kecil: pil forest dengan ikon krem (warna J di logo). Lime tetap
-  // khusus untuk yang "live/dekat" (band jarak, hitungan). Di mode gelap pil lime, ikon forest.
-  const activeTint = dark ? colors.lime : colors.shell;
-  const pill = dark ? colors.lime : colors.shell;
-  const pillIcon = dark ? colors.onLime : colors.photo;
+  // Tab aktif = ubin logo kecil: pil forest dengan ikon krem (warna J di logo). Di mode gelap
+  // pil wash lumut dengan ikon lime: aktif tetap jelas tanpa bidang lime yang menyilaukan.
+  const activeTint = dark ? colors.onSelected : colors.shell;
+  const pill = colors.selected;
+  const pillIcon = dark ? colors.onSelected : colors.photo;
 
   return (
     <Tabs

@@ -37,7 +37,7 @@
           "backgroundColor": "#f4fbef",
           "dark": {
             "image": "./assets/splash-icon.png",
-            "backgroundColor": "#0e1912"
+            "backgroundColor": "#121d16"
           }
         }
       ],
