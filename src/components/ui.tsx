@@ -172,14 +172,12 @@ export function Button({ label, onPress, variant = 'primary', disabled, loading,
   const dark = scheme === 'dark';
   const inactive = disabled || loading;
 
-  const fill = variant === 'primary' ? (inactive ? colors.bed : dark ? colors.lime : colors.shell) : 'transparent';
+  const fill = variant === 'primary' ? (inactive ? colors.bed : colors.primary) : 'transparent';
   const textColor =
     variant === 'primary'
       ? inactive
         ? colors.muted
-        : dark
-          ? colors.onLime
-          : colors.onShell
+        : colors.onPrimary
       : variant === 'warn'
         ? colors.warnInk
         : variant === 'text'

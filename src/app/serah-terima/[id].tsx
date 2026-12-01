@@ -21,7 +21,7 @@ import { radius, spacing, typography, useTheme } from '@/theme';
 export default function PeriksaBarang() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const orderId = String(id);
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const [tx, setTx] = useState<Transaction | null | 'loading' | 'failed'>('loading');
   const [mode, setMode] = useState<'check' | 'claim'>('check');
   const [reason, setReason] = useState<MismatchReason | null>(null);
@@ -120,8 +120,8 @@ export default function PeriksaBarang() {
     { label: 'Harga barang', value: formatPriceFull(tx.priceIdr) },
   ];
 
-  const selectedBg = scheme === 'dark' ? colors.lime : colors.shell;
-  const selectedText = scheme === 'dark' ? colors.onLime : colors.onShell;
+  const selectedBg = colors.selected;
+  const selectedText = colors.onSelected;
 
   return (
     <Screen
@@ -205,7 +205,7 @@ export default function PeriksaBarang() {
                     styles.reason,
                     {
                       backgroundColor: selected ? selectedBg : colors.surface,
-                      borderColor: selected ? selectedBg : colors.lineStrong,
+                      borderColor: selected ? colors.selectedLine : colors.lineStrong,
                     },
                   ]}
                 >

@@ -233,11 +233,11 @@ export default function Obrolan() {
             onPress={() => send(draft, true)}
             style={({ pressed }) => [
               styles.send,
-              { backgroundColor: dark ? colors.lime : colors.shell, opacity: draft.trim().length === 0 ? 0.4 : 1 },
+              { backgroundColor: colors.primary, opacity: draft.trim().length === 0 ? 0.4 : 1 },
               pressed && { transform: [{ scale: 0.95 }] },
             ]}
           >
-            <Icon name="send" color={dark ? colors.onLime : colors.lime} size={22} />
+            <Icon name="send" color={dark ? colors.onPrimary : colors.lime} size={22} />
           </Pressable>
         </View>
       </View>

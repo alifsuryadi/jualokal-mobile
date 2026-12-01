@@ -3,9 +3,9 @@ name: Jualokal Mobile
 description: A private, hyperlocal marketplace where every item hangs from a neighbour's lapak, never from a map point.
 colors:
   canvas: "#f4fbef"
-  canvas-dark: "#0e1912"
+  canvas-dark: "#121d16"
   surface: "#fbfef8"
-  surface-dark: "#15241b"
+  surface-dark: "#19281f"
   shell: "#173c2b"
   shell-dark: "#1d3326"
   on-shell: "#f4fbef"
@@ -25,9 +25,9 @@ colors:
   photo-alt: "#ece6d6"
   photo-alt-dark: "#d8d0bd"
   ink: "#17251e"
-  ink-dark: "#e8f2e1"
+  ink-dark: "#dbe6d5"
   muted: "#42554b"
-  muted-dark: "#b0c3b5"
+  muted-dark: "#a3b5a8"
   line: "rgba(23,60,43,.16)"
   line-dark: "rgba(204,251,94,.14)"
   line-strong: "rgba(23,60,43,.3)"
@@ -55,6 +55,16 @@ colors:
   map-area-dark: "rgba(204,251,94,.12)"
   you: "#2f6fe0"
   you-dark: "#6ea2ff"
+  primary: "#173c2b"
+  primary-dark: "#b4da5a"
+  on-primary: "#f4fbef"
+  on-primary-dark: "#173c2b"
+  selected: "#173c2b"
+  selected-dark: "#2b4220"
+  on-selected: "#f4fbef"
+  on-selected-dark: "#ccfb5e"
+  selected-line: "#173c2b"
+  selected-line-dark: "#6e9436"
 typography:
   display:
     fontFamily: "EB Garamond, Georgia, serif"
@@ -397,7 +407,7 @@ Density is calm and one-handed: 16px gutters, 44px minimum targets, large body t
 
 Two signatures carry the brand: the **hanging thrift price tag** (punched hole, string, mono price, a slight tilt) on every item photo, and the **segmented ticket** that holds one transaction from payment to both-side confirmation. North Star name is taken from the direction contract's form ("Lapak tetangga") and is not yet confirmed by the owner.
 
-**Open items (honest status).** Item photos are espresso-ink sketches from the web landing until the owner supplies real photographs; the photo bed, tag and rail are designed to receive real photos unchanged. Every fee, slot count beyond the Basic 5, tier threshold and price shown in the prototype is a fictional example and must not be read as a product value. The map palette is evidenced for land, road, park, seller area and your position only; water, building and label colours are not yet designed. Dark mode is designed and verified on Beranda only; the dark tokens below are the system, but the other screens in dark are unverified.
+**Open items (honest status).** Item photos are espresso-ink sketches from the web landing until the owner supplies real photographs; the photo bed, tag and rail are designed to receive real photos unchanged. Every fee, slot count beyond the Basic 5, tier threshold and price shown in the prototype is a fictional example and must not be read as a product value. The map palette is evidenced for land, road, park, seller area and your position only; water, building and label colours are not yet designed. Dark mode was verified on every main screen in the 2026-12-01 audit. Dark ink and canvas are deliberately off the extremes (`#dbe6d5` on `#121d16`, about 13:1) so long reading does not halate.
 
 **Key Characteristics:**
 - Items always hang from a person's lapak; no anonymous product grid.
@@ -413,7 +423,7 @@ A green Pond palette: cool mint ground, deep forest authority, one electric lime
 
 ### Primary
 - **Forest Shell** (`shell` / `shell-dark`): the colour of commitment. Primary buttons, the add-item FAB, selected chips, the checkout hold banner, the slot meter, seller initials markers on the map, "my" chat bubbles, completed step dots and the current-tier badge. When a surface holds money or a deadline, it is forest.
-- **Pond Lime** (`lime`, with `on-lime` text): what is live or near. The distance band chip, the lime digits of countdowns and slot counts on forest, listing-count badges on seller markers, filled slot cells, and, in dark mode only, the Android selected-tab indicator, the add-item FAB, the primary button and the selected chip. Lime does not change between light and dark.
+- **Pond Lime** (`lime`, with `on-lime` text): what is live or near. The distance band chip, the lime digits of countdowns and slot counts on forest, listing-count badges on seller markers, filled slot cells. Lime does not change between light and dark. In dark mode two softer derivatives carry the larger shapes: **Deep Lime** (`primary` dark `#b4da5a`, `on-primary` `#173c2b`) fills the one primary action per screen (primary button, add-item FAB, chat send), and **Moss Wash** (`selected` dark `#2b4220`, `on-selected` lime ink, `selected-line` `#6e9436`) marks the selected tab and selected chips. (Was pure lime fills on all of them; four or five neon blocks per screen on near-black glared and testers found dark mode tiring to look at.)
 - **On-Lime Forest** (`on-lime`): the fixed text colour on every lime fill. It stays `#173c2b` in dark mode even though `shell` moves, so never alias it to `shell`.
 
 ### Secondary
@@ -437,7 +447,7 @@ A green Pond palette: cool mint ground, deep forest authority, one electric lime
 Native must restyle the OpenFreeMap street style with `map-land`, `map-road`, `map-park` and `map-area` (with `line-strong` as the dashed area ring), in light and dark, rather than shipping the default OSM colours. Water, buildings and labels are an open item.
 
 ### Named Rules
-**The Lime Is Live Rule.** Lime marks only what is live or near: a distance band, a running countdown, a filled slot, a count of nearby lapak, the active tab, the one primary action on dark. On light ground lime appears as a small fill carrying `on-lime` text, or as figures on forest; never as lime text on canvas, and never as a large light-mode panel.
+**The Lime Is Live Rule.** Lime marks only what is live or near: a distance band, a running countdown, a filled slot, a count of nearby lapak, the active tab, the one primary action on dark. On dark ground no more than one large lime-family fill appears per screen (Deep Lime for the primary action); everything else selected or active carries lime as ink on Moss Wash. On light ground lime appears as a small fill carrying `on-lime` text, or as figures on forest; never as lime text on canvas, and never as a large light-mode panel.
 
 **The Forest Holds Money Rule.** Anything that holds money or a deadline (the 5-minute checkout hold, the slot meter, the primary pay or confirm action) sits on forest. A forest panel is the signal that something is at stake.
 
@@ -487,7 +497,7 @@ Beranda reads top to bottom: Display title, a 236px real street map inset by the
 
 Spacing runs on a 4px base: 4 (icon to label), 8 (chip gaps, button stacks), 12 (row internals, rail gap), 16 (gutter, card padding), 24 (section breaks). Intermediate 10, 14 and 18px appear inside components only. Touch targets are at least 44px (chips, round map buttons, list rows 56px, primary buttons 54px). All type sizes are in dp for React Native and must honour OS font scaling.
 
-Platform variants share the tokens but follow each OS: iOS uses a 84px surface tab bar with tinted active labels and a centred 17px nav title; Android uses an 88px `surface` navigation bar with a hairline top border and a 64x32 forest pill indicator (lime in dark mode), 40px chips at 10px radius, a 16px map radius and 500-weight buttons.
+Platform variants share the tokens but follow each OS: iOS uses a 84px surface tab bar with tinted active labels and a centred 17px nav title; Android uses an 88px `surface` navigation bar with a hairline top border and a 64x32 forest pill indicator (Moss Wash with a lime icon in dark mode), 40px chips at 10px radius, a 16px map radius and 500-weight buttons.
 
 ## Elevation & Depth
 
@@ -516,17 +526,17 @@ Dashed lines mean "not a fixed thing": seller areas, empty slot cells, the "more
 ### Buttons
 Full-width, pill-shaped and confident; one primary per screen.
 - **Shape:** full pill (54px tall, radius half the height).
-- **Primary:** forest with on-shell text, 17px 600 (Android 16px 500). In dark mode it becomes lime with on-lime text.
+- **Primary:** forest with on-shell text, 17px 600 (Android 16px 500). In dark mode it becomes Deep Lime (`primary`) with `on-primary` text.
 - **Waiting (not yet active):** cream bed fill, muted text, 1px dashed strong hairline border, with a helper line beneath saying when it unlocks (for example within 100 m of the point at the agreed time).
 - **Secondary:** transparent with a 1px strong-hairline border and ink text; may shrink to content width beside the primary (the Chat button in the ticket's action bar).
 - **Warning text button:** no fill, `warn-ink` text at 15px 600 with an alert icon, 44px tall. Used for the problem path ("Ada masalah dengan barang?") in the ticket action bar, below the primary On native this is `Button variant="warn"`; it sits on the Periksa barang screen, the only place the buyer can raise a claim.
-- **FAB:** forest with cream (`photo`) plus and label, 56px, plus icon and label "Tambah barang"; lime with on-lime text in dark mode. It is the single primary action of Lapak saya. (Was lime in light mode: a large lime fill on light ground broke The Lime Is Live Rule and fought the forest tab pill beside it.)
+- **FAB:** forest with cream (`photo`) plus and label, 56px, plus icon and label "Tambah barang"; Deep Lime with `on-primary` text in dark mode. It is the single primary action of Lapak saya. (Was lime in light mode: a large lime fill on light ground broke The Lime Is Live Rule and fought the forest tab pill beside it.)
 - **Secondary row action** (e.g. "Tarik"): ink text in a 36px pill with a strong hairline. Not amber: amber means a problem or a hold, and the confirmation dialog carries the weight of a removal.
 - **Focus:** every control shows a 3px `focus` outline at 2px offset (forest on light, lime on dark). No hover states; this is a touch product.
 
 ### Chips
 - **Style:** 44px pill, surface fill, 1px strong hairline, 15px 500 platform text.
-- **State:** selected is forest with on-shell text (lime with on-lime in dark). Android chips are 40px with 10px corners. Quick-reply chips in chat use the lime wash with a lime-line border.
+- **State:** selected is forest with on-shell text; in dark mode Moss Wash (`selected`) with lime ink and a 1px `selected-line` border. Android chips are 40px with 10px corners. Quick-reply chips in chat use the lime wash with a lime-line border.
 
 ### Band Chip (signature)
 The only way distance is ever shown: a small lime tag in mono 13px 600, 8px radius, reading a Distance Band (`< 1 km`, `1–3 km`, `3–5 km`, `5–10 km`), pushed to the right end of the seller row. Never an exact distance.
@@ -572,7 +582,7 @@ The 5-minute checkout hold: a forest panel, 20px radius, with the mono 32px lime
 
 ### Navigation
 - **iOS:** surface tab bar, 84px, hairline top border, 24px stroked icons over 11px labels; active is forest 600 (lime in dark). Back is a forest chevron plus label.
-- **Android:** `surface` navigation bar, 88px, hairline top border, 12px labels; the active item is a small logo tile: a 64x32 forest pill behind a cream (`photo`) icon, with a forest label. In dark mode the pill is lime with an on-lime icon. (Was a `bed-alt` bar with a lime pill; the warm cream fought the cool mint canvas, and a large lime fill on light ground broke The Lime Is Live Rule.)
+- **Android:** `surface` navigation bar, 88px, hairline top border, 12px labels; the active item is a small logo tile: a 64x32 forest pill behind a cream (`photo`) icon, with a forest label. In dark mode the pill is Moss Wash (`selected`) with a lime icon and lime label. (Was a `bed-alt` bar with a lime pill; the warm cream fought the cool mint canvas, and a large lime fill on light ground broke The Lime Is Live Rule.)
 - **Badges:** a small count pip on the Chat tab.
 
 ## Do's and Don'ts

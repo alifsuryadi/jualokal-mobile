@@ -89,8 +89,8 @@ export default function AturJadwal() {
     }
   }
 
-  const selectedBg = scheme === 'dark' ? colors.lime : colors.shell;
-  const selectedText = scheme === 'dark' ? colors.onLime : colors.onShell;
+  const selectedBg = colors.selected;
+  const selectedText = colors.onSelected;
   const chip = (key: string | number, label: string, selected: boolean, onPress: () => void) => (
     <Pressable
       key={key}
@@ -101,7 +101,7 @@ export default function AturJadwal() {
         styles.chip,
         {
           backgroundColor: selected ? selectedBg : colors.surface,
-          borderColor: selected ? selectedBg : colors.lineStrong,
+          borderColor: selected ? colors.selectedLine : colors.lineStrong,
         },
       ]}
     >
