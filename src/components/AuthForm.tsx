@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 
 import { Body, Button, Helper, Notice, Screen, ScreenTitle, TextField } from '@/components/ui';
+import { USES_EMULATOR } from '@/lib/firebase';
 import { friendlyAuthError, useSession } from '@/lib/session';
 import { spacing, typography, useTheme } from '@/theme';
 
@@ -46,16 +47,21 @@ export function AuthForm({ mode }: { mode: 'masuk' | 'daftar' }) {
       actions={
         <>
           <Button label={isRegister ? 'Buat akun' : 'Masuk'} onPress={submit} disabled={!filled} loading={busy} />
-          <Helper center>
-            {isRegister ? 'Setelah daftar, kamu akan diminta verifikasi identitas.' : 'Akunmu sama dengan akun di website Jualokal.'}
-          </Helper>
+          {/* Klaim "akun sama dengan web" hanya benar saat app dan web memakai emulator yang sama. */}
+          {isRegister ? (
+            <Helper center>Setelah daftar, kamu akan diminta verifikasi identitas.</Helper>
+          ) : USES_EMULATOR ? (
+            <Helper center>Akunmu sama dengan akun di website Jualokal.</Helper>
+          ) : null}
         </>
       }
     >
       <ScreenTitle>{isRegister ? 'Daftar' : 'Masuk'}</ScreenTitle>
       <Body muted>
         {isRegister
-          ? 'Buat akun dengan email. Akun yang sama bisa dipakai di website Jualokal.'
+          ? USES_EMULATOR
+            ? 'Buat akun dengan email. Akun yang sama bisa dipakai di website Jualokal.'
+            : 'Buat akun dengan email.'
           : 'Masuk dengan email dan kata sandi akunmu.'}
       </Body>
 

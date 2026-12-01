@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -41,7 +42,7 @@ type State = { kind: 'loading' } | { kind: 'failed' } | DetailResult;
 export default function DetailBarang() {
   const { id, band: bandParam } = useLocalSearchParams<{ id: string; band?: string }>();
   const band = isDistanceBand(bandParam) ? bandParam : null;
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { member } = useSession();
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -190,6 +191,8 @@ export default function DetailBarang() {
         </View>
       </ScrollView>
 
+      {/* Foto krem tetap terang di mode gelap (Photos Stay Cream): ikon status bar gelap di atasnya. */}
+      <StatusBar style={pastPhoto && scheme === 'dark' ? 'light' : 'dark'} />
       {pastPhoto ? (
         // Setelah foto terlewati: bilah ringkas dengan judul, supaya tombol kembali tidak
         // melayang di atas kartu penjual.

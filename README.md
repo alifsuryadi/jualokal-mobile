@@ -57,12 +57,38 @@ Perintah ini membuat folder `android/` (diabaikan git, dibuat ulang dari `app.js
 app "Jualokal" versi debug, lalu menjalankan Metro. Setelah terpasang, cukup `npx expo start`
 dan buka app Jualokal di HP; tidak perlu build ulang kecuali ada paket native baru.
 
-APK untuk dibagikan ke tim (build di cloud EAS, butuh akun Expo):
+## APK uji tim (release, dibangun lokal)
+
+APK release memakai project Firebase Spark (hosted), bukan emulator, dan dibagikan langsung ke
+tim tanpa Play Console (MOBILE_PLAN §7). Langkah sekali saja:
+
+1. Salin `.env.production.local.example` menjadi `.env.production.local`, lalu isi dari
+   Firebase Console (Project settings → General → Your apps → app Web → Config). File ini tidak
+   di-commit. Build release membacanya; `npx expo start` tetap memakai emulator.
+2. Keystore release disimpan di luar repo (`~/.jualokal-keys/jualokal-release.jks`) dan
+   kata sandinya di `~/.gradle/gradle.properties` (`JUALOKAL_UPLOAD_*`). Plugin
+   `plugins/withReleaseSigning.js` memakainya; tanpa properti itu build jatuh ke keystore debug.
+   Simpan keystore dan kata sandinya baik-baik: update APK hanya bisa dipasang di atas versi lama
+   bila ditandatangani kunci yang sama.
+3. Rules dan index dipasang ke project itu (perlu `npx firebase login`):
 
 ```bash
-npx eas-cli@latest login
-npx eas-cli@latest build --profile development --platform android
+npx firebase deploy --only firestore --project <project-id>
 ```
+
+Setiap kali membangun APK (naikkan `android.versionCode` di `app.json` untuk update):
+
+```bash
+npx expo prebuild --platform android
+```
+
+```bash
+npx expo run:android --variant release
+```
+
+`run:android --variant release` berjalan dalam mode production, jadi `.env.production.local`
+ikut terbaca (Gradle langsung tidak menjamin ini). Hasilnya di
+`android/app/build/outputs/apk/release/app-release.apk`.
 
 ## Struktur
 

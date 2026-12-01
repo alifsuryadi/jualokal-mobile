@@ -213,6 +213,7 @@ export function NearbyMap({
           accessibilityRole="button"
           accessibilityLabel="Perbarui lokasi"
           onPress={onRefresh}
+          hitSlop={4}
           style={[styles.round, floatShadow, { backgroundColor: colors.surface }]}
         >
           <Icon name="refresh" color={colors.ink} size={22} />
