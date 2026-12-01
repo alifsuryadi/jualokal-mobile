@@ -58,7 +58,8 @@
           "cameraPermission": "Jualokal memakai kamera untuk memotret barang yang kamu jual.",
           "microphonePermission": false
         }
-      ]
+      ],
+      "./plugins/withReleaseSigning"
     ],
     "experiments": {
       "typedRoutes": true
