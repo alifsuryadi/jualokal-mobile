@@ -34,7 +34,7 @@ export function LapakRow({
       <View
         style={styles.who}
         accessible
-        accessibilityLabel={`${lapak.publicName}, ${lapak.successfulHandoverCount === 0 ? 'penjual baru' : `${lapak.successfulHandoverCount} serah terima, ${lapak.transactionPartnerCount} pembeli`}, jarak ${band}`}
+        accessibilityLabel={`${lapak.publicName}, ${lapak.successfulHandoverCount === 0 ? 'penjual baru' : `${lapak.successfulHandoverCount} serah terima, ${lapak.transactionPartnerCount} orang`}, jarak ${band}`}
       >
         <View style={[styles.avatar, { backgroundColor: colors.bed, borderColor: colors.line }]}>
           <Text style={[styles.initials, { color: colors.ink }]}>{sellerInitials(lapak.publicName)}</Text>
@@ -49,7 +49,7 @@ export function LapakRow({
             <Text style={[typography.caption, styles.trustText, { color: colors.muted }]} numberOfLines={1}>
               {lapak.successfulHandoverCount === 0
                 ? 'Penjual baru'
-                : `${lapak.successfulHandoverCount} serah terima, ${lapak.transactionPartnerCount} pembeli`}
+                : `${lapak.successfulHandoverCount} serah terima, ${lapak.transactionPartnerCount} orang`}
             </Text>
           </View>
         </View>

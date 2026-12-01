@@ -130,7 +130,9 @@ function remainingCopy(stats: MemberStats, t: (typeof TIERS)[number]): string {
 
 /** Tier Ladder (prototipe): tiap rung = satu tier; yang saat ini lime wash, berikutnya dengan progres. */
 function TierLadder({ stats }: { stats: MemberStats }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  // Progres = sesuatu yang "live": lime di mode gelap (shell gelap lebih redup dari jalurnya).
+  const fill = scheme === 'dark' ? colors.lime : colors.shell;
   const currentIndex = TIERS.reduce(
     (found, t, i) => (stats.handovers >= t.minHandovers && stats.partners >= t.minPartners ? i : found),
     0,
@@ -190,7 +192,7 @@ function TierLadder({ stats }: { stats: MemberStats }) {
                     accessibilityLabel={`${stats.handovers} dari ${t.minHandovers} serah terima, ${stats.partners} dari ${t.minPartners} orang`}
                     style={[styles.progress, { backgroundColor: colors.line }]}
                   >
-                    <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: colors.shell }]} />
+                    <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: fill }]} />
                   </View>
                   <Text style={[typography.caption, { color: colors.muted }]}>Membuka: {benefits(t)}.</Text>
                 </>

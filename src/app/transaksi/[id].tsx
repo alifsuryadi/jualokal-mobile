@@ -48,7 +48,8 @@ type Busy =
 export default function DetailTransaksi() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const orderId = String(id);
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const dark = scheme === 'dark';
   const [tx, setTx] = useState<Transaction | null | 'loading' | 'failed'>('loading');
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<Busy>(null);
@@ -446,8 +447,9 @@ export default function DetailTransaksi() {
                   backgroundColor: colors.shell,
                   borderColor: colors.shell,
                 },
+                // Langkah berjalan = "live": lime di mode gelap, karena shell gelap hilang di canvas gelap.
                 step.state === 'current' && {
-                  borderColor: colors.shell,
+                  borderColor: dark ? colors.lime : colors.shell,
                   borderWidth: 7,
                 },
                 step.state === 'future' && { borderColor: colors.lineStrong },
