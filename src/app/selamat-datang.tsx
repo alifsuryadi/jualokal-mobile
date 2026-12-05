@@ -26,7 +26,7 @@ const steps: Step[] = [
   },
   {
     title: 'Bayar di app, ketemu di titik umum',
-    body: 'Uang ditahan mitra pembayaran sampai kalian berdua mengonfirmasi serah terima di titik yang disepakati. Tidak perlu tukar nomor HP.',
+    body: 'Uang ditahan Jualokal sampai kalian berdua mengonfirmasi serah terima di titik yang disepakati. Tidak perlu tukar nomor HP.',
     art: () => <StepsArt />,
   },
 ];

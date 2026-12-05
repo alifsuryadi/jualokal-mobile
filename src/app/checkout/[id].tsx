@@ -160,7 +160,7 @@ export default function Checkout() {
       <Screen actions={<Button label="Lihat pesanan" onPress={() => router.replace('/pesanan')} />}>
         <ScreenTitle>Pembayaran berhasil</ScreenTitle>
         <Text style={[typography.body, { color: colors.muted }]}>
-          {item.listing.title} sudah jadi milikmu. Uangnya ditahan Jualokal sampai kalian berdua mengonfirmasi serah
+          {item.listing.title} sudah kamu bayar. Uangnya ditahan Jualokal sampai kalian berdua mengonfirmasi serah
           terima (simulasi).
         </Text>
         <View style={[styles.panel, { backgroundColor: colors.shell }]}>
