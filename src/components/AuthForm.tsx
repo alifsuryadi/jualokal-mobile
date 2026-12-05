@@ -9,8 +9,8 @@ import { spacing, typography, useTheme } from '@/theme';
 
 /**
  * Form masuk dan daftar (email + kata sandi), akun yang sama dengan web. Layar Masuk punya
- * tautan lupa kata sandi.
- * Masuk dengan Google menyusul setelah ada project Firebase hosted (butuh dev build).
+ * tautan lupa kata sandi. Masuk dengan Google belum ada (butuh library native dan SHA-1 di
+ * Firebase), jadi tombolnya tidak ditampilkan.
  */
 export function AuthForm({ mode }: { mode: 'masuk' | 'daftar' }) {
   const { signIn, register } = useSession();
@@ -123,11 +123,6 @@ export function AuthForm({ mode }: { mode: 'masuk' | 'daftar' }) {
           {isRegister ? 'Masuk' : 'Daftar'}
         </Link>
       </View>
-
-      <View style={styles.google}>
-        <Button variant="secondary" label="Lanjut dengan Google" disabled />
-        <Helper center>Masuk dengan Google menyusul. Untuk sekarang pakai email.</Helper>
-      </View>
     </Screen>
   );
 }
@@ -136,5 +131,4 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   link: { fontWeight: '600', paddingVertical: 10 },
   forgot: { alignSelf: 'flex-start', marginTop: -spacing.tight },
-  google: { gap: spacing.tight, marginTop: spacing.tight },
 });
