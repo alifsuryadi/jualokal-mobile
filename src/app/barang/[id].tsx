@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -44,6 +44,8 @@ export default function DetailBarang() {
   const band = isDistanceBand(bandParam) ? bandParam : null;
   const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
+  // StatusBar terakhir yang terpasang menang; tanpa ini gaya layar ini bocor ke checkout di atasnya.
+  const focused = useIsFocused();
   const { member } = useSession();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [retrying, setRetrying] = useState(false);
@@ -192,7 +194,7 @@ export default function DetailBarang() {
       </ScrollView>
 
       {/* Foto krem tetap terang di mode gelap (Photos Stay Cream): ikon status bar gelap di atasnya. */}
-      <StatusBar style={pastPhoto && scheme === 'dark' ? 'light' : 'dark'} />
+      {focused ? <StatusBar style={pastPhoto && scheme === 'dark' ? 'light' : 'dark'} /> : null}
       {pastPhoto ? (
         // Setelah foto terlewati: bilah ringkas dengan judul, supaya tombol kembali tidak
         // melayang di atas kartu penjual.
