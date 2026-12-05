@@ -71,6 +71,7 @@ function RootNavigator() {
         <Stack.Protected guard={onboardingDone && !signedIn && !restoreError}>
           <Stack.Screen name="masuk" />
           <Stack.Screen name="daftar" />
+          <Stack.Screen name="lupa-sandi" />
         </Stack.Protected>
 
         <Stack.Protected guard={!signedIn && restoreError}>

@@ -8,8 +8,9 @@ import { friendlyAuthError, useSession } from '@/lib/session';
 import { spacing, typography, useTheme } from '@/theme';
 
 /**
- * Form masuk dan daftar (email + kata sandi), akun yang sama dengan web.
- * Masuk dengan Google menyusul setelah ada project Firebase hosted (butuh dev build).
+ * Form masuk dan daftar (email + kata sandi), akun yang sama dengan web. Layar Masuk punya
+ * tautan lupa kata sandi. Masuk dengan Google belum ada (butuh library native dan SHA-1 di
+ * Firebase), jadi tombolnya tidak ditampilkan.
  */
 export function AuthForm({ mode }: { mode: 'masuk' | 'daftar' }) {
   const { signIn, register } = useSession();
@@ -92,6 +93,14 @@ export function AuthForm({ mode }: { mode: 'masuk' | 'daftar' }) {
         onSubmitEditing={() => (isRegister ? confirmRef.current?.focus() : submit())}
         hint={isRegister ? 'Minimal 6 karakter.' : undefined}
       />
+      {isRegister ? null : (
+        <Link
+          href={{ pathname: '/lupa-sandi', params: email.trim() ? { email: email.trim() } : {} }}
+          style={[typography.body, styles.link, styles.forgot, { color: linkColor }]}
+        >
+          Lupa kata sandi?
+        </Link>
+      )}
       {isRegister ? (
         <TextField
           ref={confirmRef}
@@ -114,11 +123,6 @@ export function AuthForm({ mode }: { mode: 'masuk' | 'daftar' }) {
           {isRegister ? 'Masuk' : 'Daftar'}
         </Link>
       </View>
-
-      <View style={styles.google}>
-        <Button variant="secondary" label="Lanjut dengan Google" disabled />
-        <Helper center>Masuk dengan Google menyusul. Untuk sekarang pakai email.</Helper>
-      </View>
     </Screen>
   );
 }
@@ -126,5 +130,5 @@ export function AuthForm({ mode }: { mode: 'masuk' | 'daftar' }) {
 const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   link: { fontWeight: '600', paddingVertical: 10 },
-  google: { gap: spacing.tight, marginTop: spacing.tight },
+  forgot: { alignSelf: 'flex-start', marginTop: -spacing.tight },
 });
