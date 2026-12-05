@@ -5,9 +5,10 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
+import { MapAttribution } from '@/components/MapAttribution';
 import { ActionBar, BackButton, Button, Helper, Notice } from '@/components/ui';
 import type { LatLng } from '@/domain/discovery';
-import { loadBaseStyle, MAP_ATTRIBUTION, themedStyle } from '@/lib/mapStyle';
+import { loadBaseStyle, themedStyle } from '@/lib/mapStyle';
 import { activateSeller } from '@/lib/selling';
 import { useSession } from '@/lib/session';
 import { readPosition } from '@/lib/useNearby';
@@ -112,7 +113,7 @@ export default function AktivasiSeller() {
             <Icon name="pin" color={colors.lime} size={22} />
           </View>
         </View>
-        <Text style={[styles.attribution, { color: colors.muted }]}>{MAP_ATTRIBUTION}</Text>
+        <MapAttribution />
       </View>
 
       <View style={styles.notes}>
@@ -166,7 +167,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 4,
   },
-  attribution: { position: 'absolute', right: 8, bottom: 6, fontSize: 10 },
   notes: { paddingHorizontal: spacing.gutter, paddingTop: spacing.snug, gap: spacing.tight },
   note: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   noteText: { flex: 1 },

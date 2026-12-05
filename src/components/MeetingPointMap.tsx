@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
-import { loadBaseStyle, MAP_ATTRIBUTION, themedStyle } from '@/lib/mapStyle';
+import { MapAttribution } from '@/components/MapAttribution';
+import { loadBaseStyle, themedStyle } from '@/lib/mapStyle';
 import { openInMaps } from '@/lib/maps';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
@@ -103,7 +104,7 @@ export function MeetingPointMap({ lat, lng, name }: { lat: number; lng: number; 
       <View pointerEvents="none" style={styles.pinWrap}>
         <MeetingPin />
       </View>
-      <Text style={[styles.attribution, { color: colors.muted }]}>{MAP_ATTRIBUTION}</Text>
+      <MapAttribution />
     </Pressable>
   );
 }
@@ -135,7 +136,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     elevation: 4,
   },
-  attribution: { position: 'absolute', right: 8, bottom: 6, fontSize: 10 },
   // Tanpa minHeight supaya baris nama tempat tidak meninggi; hitSlop menjaga area ketuk ≥44dp.
   link: { justifyContent: 'center' },
 });

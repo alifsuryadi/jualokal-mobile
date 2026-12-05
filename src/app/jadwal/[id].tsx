@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MapAttribution } from '@/components/MapAttribution';
 import { MeetingPin } from '@/components/MeetingPointMap';
 import { ActionBar, BackButton, Button, Helper, Notice, TextField } from '@/components/ui';
 import { handoverDeadlineMs } from '@/domain/checkout';
 import { distanceKm, type LatLng } from '@/domain/discovery';
 import { formatHour, formatWindow, slotOptions, slotStart } from '@/domain/schedule';
-import { loadBaseStyle, MAP_ATTRIBUTION, themedStyle } from '@/lib/mapStyle';
+import { loadBaseStyle, themedStyle } from '@/lib/mapStyle';
 import { fetchLapakArea, proposeSchedule, watchTransaction, type Transaction } from '@/lib/transaction';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
@@ -166,7 +167,7 @@ export default function AturJadwal() {
             </Text>
           </View>
         ) : null}
-        <Text style={[styles.attribution, { color: colors.muted }]}>{MAP_ATTRIBUTION}</Text>
+        <MapAttribution />
       </View>
 
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
@@ -258,7 +259,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
   },
-  attribution: { position: 'absolute', right: 8, bottom: 6, fontSize: 10 },
   form: { padding: spacing.gutter, gap: spacing.snug },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tight },
   chip: {
