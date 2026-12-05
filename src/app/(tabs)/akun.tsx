@@ -51,7 +51,8 @@ export default function AkunScreen() {
 
   const tier = state.kind === 'ready' ? state.tier : null;
   const rows: [string, string][] = [
-    ['Status', member.identityVerified ? 'Terverifikasi (simulasi)' : 'Belum terverifikasi'],
+    // "Identitas", bukan "Status": tier Verified adalah hal lain (jumlah serah terima).
+    ['Identitas', member.identityVerified ? 'Terverifikasi (simulasi)' : 'Belum terverifikasi'],
     ...(tier
       ? ([
           ['Serah terima selesai', `${tier.stats.handovers} dengan ${tier.stats.partners} orang`],

@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { formatPriceFull } from '@/components/beranda/ItemCard';
 import { Icon } from '@/components/Icon';
 import { ListingImage } from '@/components/ListingImage';
+import { MeetingPointMap, OpenInMapsLink } from '@/components/MeetingPointMap';
 import { Button, Helper, Notice, Screen, ScreenTitle } from '@/components/ui';
 import { formatDeadline, formatRemaining, handoverDeadlineMs } from '@/domain/checkout';
 import {
@@ -14,7 +15,7 @@ import {
   mismatchReasonLabel,
   type HandoverStage,
 } from '@/domain/handover';
-import { formatWindow } from '@/domain/schedule';
+import { formatWibDay, formatWindow, wibDayStart } from '@/domain/schedule';
 import { FINAL_ORDER_STATUSES } from '@/domain/tier';
 import {
   checkIn,
@@ -120,10 +121,23 @@ export default function DetailTransaksi() {
     now,
   );
   const final = stage === 'completed' || stage === 'refunded' || stage === 'disputed' || stage === 'mismatch';
+  // Peta titik hanya selama transaksi berjalan; tiket yang sudah berakhir cukup nama tempatnya.
+  const point =
+    !final && schedule.pointName && schedule.lat !== null && schedule.lng !== null
+      ? { lat: schedule.lat, lng: schedule.lng, name: schedule.pointName }
+      : null;
   const title = stageTitle(stage, seller, other, schedule.status);
   const mePresent = seller ? t.sellerPresent : t.buyerPresent;
   const otherPresent = seller ? t.buyerPresent : t.sellerPresent;
-  const opensAt = schedule.startAtMs !== null ? formatWibTime(checkinWindow(schedule.startAtMs).opensMs) : '';
+  const opensMs = schedule.startAtMs !== null ? checkinWindow(schedule.startAtMs).opensMs : null;
+  // "Aktif mulai 07.45 WIB" saja terbaca seperti hari ini; sebut harinya kalau bukan hari ini.
+  const opensDay = opensMs !== null ? formatWibDay(wibDayStart(opensMs), now) : '';
+  const opensAt =
+    opensMs === null
+      ? ''
+      : opensDay === 'Hari ini'
+        ? `mulai ${formatWibTime(opensMs)}`
+        : `${opensDay === 'Besok' ? 'besok' : opensDay} mulai ${formatWibTime(opensMs)}`;
 
   async function doCheckIn() {
     setBusy('checkin');
@@ -254,7 +268,7 @@ export default function DetailTransaksi() {
           {seller ? <Button label="Ubah jadwal" variant="text" onPress={openSchedule} /> : null}
         </>
       );
-      actionHelper = `Aktif mulai ${opensAt} WIB, saat kamu dalam 100\u00a0m dari titik.`;
+      actionHelper = `Aktif ${opensAt} WIB, saat kamu dalam 100\u00a0m dari titik.`;
       break;
     case 'checkin-open':
       actions = <Button label="Saya sudah di titik" onPress={doCheckIn} loading={busy === 'checkin'} />;
@@ -349,6 +363,7 @@ export default function DetailTransaksi() {
             <Text style={[typography.body, styles.flex, { color: schedule.pointName ? colors.ink : colors.muted }]}>
               {schedule.pointName ?? 'Titik serah terima belum diatur'}
             </Text>
+            {point ? <OpenInMapsLink {...point} /> : null}
           </View>
           <View style={styles.line}>
             <Icon name="clock" color={colors.muted} size={20} />
@@ -360,6 +375,8 @@ export default function DetailTransaksi() {
               <Text style={[typography.body, styles.flex, { color: colors.muted }]}>Waktu belum diatur</Text>
             )}
           </View>
+          {/* Titik yang diusulkan atau disepakati, supaya keduanya tahu letaknya sebelum berangkat. */}
+          {point ? <MeetingPointMap {...point} /> : null}
           {schedule.status === 'accepted' && !final ? (
             <View style={styles.presence}>
               <PresenceLine label="Kamu" present={mePresent} />
