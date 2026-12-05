@@ -1,14 +1,16 @@
 import { EBGaramond_500Medium, EBGaramond_600SemiBold } from '@expo-google-fonts/eb-garamond';
 import { JetBrainsMono_500Medium, JetBrainsMono_600SemiBold } from '@expo-google-fonts/jetbrains-mono';
 import { useFonts } from 'expo-font';
+import { NavigationBar } from 'expo-navigation-bar';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SessionProvider, useSession } from '@/lib/session';
+import { loadThemeChoice } from '@/lib/themePreference';
 import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -38,7 +40,12 @@ function RootNavigator() {
     JetBrainsMono_500Medium,
     JetBrainsMono_600SemiBold,
   });
-  const ready = (fontsLoaded || !!fontError) && session.ready;
+  // Pilihan tema diterapkan sebelum splash hilang, supaya tidak ada kilatan tema yang salah.
+  const [themeLoaded, setThemeLoaded] = useState(false);
+  useEffect(() => {
+    void loadThemeChoice().finally(() => setThemeLoaded(true));
+  }, []);
+  const ready = (fontsLoaded || !!fontError) && session.ready && themeLoaded;
 
   // Latar root = canvas supaya tidak ada kilatan putih saat transisi/rotasi.
   useEffect(() => {
@@ -58,6 +65,9 @@ function RootNavigator() {
   return (
     <>
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
+      {/* Ikon tombol navigasi Android ikut tema app (bukan tema HP) saat Terang/Gelap dipaksa.
+          Sama seperti StatusBar: 'dark' = ikon gelap (lihat setStyle di modul native). */}
+      <NavigationBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
