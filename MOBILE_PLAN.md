@@ -72,9 +72,9 @@ jadi tiap perubahan perlu ADR baru (disepakati tim) sebelum dibangun.
 | Peta | `@maplibre/maplibre-react-native` + style OpenFreeMap (sama dengan web) | Konsisten dengan web, tanpa API key. Butuh **dev build** (tidak jalan di Expo Go) |
 | Auth | Firebase Auth (email + Google Sign-In native) | Akun sama dengan website |
 | Data | Firestore, rules tetap "client hanya baca miliknya" | Penulisan privileged lewat backend |
-| Backend bersama | **Cloud Functions for Firebase** (callable + webhook) | Dipakai web dan mobile; verifikasi ID token; webhook payment gateway |
+| Backend bersama | ~~Cloud Functions for Firebase~~ → **client + Firestore rules** (Spark, lihat §7) | Cloud Functions butuh paket Blaze (berbayar). Untuk capstone, aturan dijaga di rules |
 | Chat | Firestore subcollection per transaksi + listener realtime | Quick chat terikat transaksi, bukan DM bebas |
-| Payment | Midtrans atau Xendit (sandbox dulu) via Functions | Webhook butuh host nyata → perlu project Firebase hosted (plan Blaze) |
+| Payment | **Simulasi** (lihat §7) | Gateway butuh webhook di server (Blaze). Tidak dikejar untuk capstone |
 | Notifikasi | Expo Notifications (FCM/APNs) | Chat, jadwal, deadline 3 hari |
 | Lokasi | `expo-location`, hanya saat app dipakai | Sesuai aturan "tidak ada tracking terus-menerus" |
 | Kode bersama | Folder `domain/` (salin dulu dari web, nanti jadi paket bersama) | Aturan tier, band, deadline tetap satu sumber |
@@ -124,15 +124,15 @@ dari server functions ke API ini.
 |---|---|---|
 | 0. Keputusan | Jawab pertanyaan di bagian 7, tulis ADR baru di repo web bersama tim | Aturan baru disepakati |
 | 1. Desain ✅ | Arah visual + prototipe layar kunci (skill frontend-design), audit UX (impeccable finish review, 3 putaran, verdict ship) | `design/prototype.html` + `DESIGN.md` + `.impeccable/design.json` |
-| 2. Fondasi | Repo baru, Expo + router, tema/token, emulator via IP LAN, CI ringan | App kosong jalan di HP |
-| 3. Akun | Auth, onboarding, verifikasi simulasi, izin lokasi | Bisa masuk dengan akun yang sama dengan web |
-| 4. Backend bersama | Cloud Functions: aktivasi seller, listing, discovery 10 km aman privasi | API dipakai mobile (dan web) |
-| 5. Beli | Peta, daftar, detail, preview seller | Discovery nyata di HP |
-| 6. Jual | Aktivasi seller, buat/kelola listing, kuota 5 slot | Seller bisa posting dari HP |
-| 7. Bayar | Checkout hold, gateway sandbox, webhook, fee | Transaksi sandbox end-to-end |
-| 8. Transaksi | Quick chat, jadwal, deadline 3 hari, presence check, konfirmasi | Alur sukses + mismatch |
-| 9. Tier & revenue | Tier basic/verified/trusted, beli slot | Aturan bisnis aktif |
-| 10. Rilis | Polish, impeccable `audit`, EAS build internal (Play Console internal testing) | APK/AAB uji |
+| 2. Fondasi ✅ | Repo baru, Expo + router, tema/token, emulator via IP LAN, dev build Android (CI ringan belum) | App kosong jalan di HP |
+| 3. Akun ✅ | Auth, onboarding, verifikasi simulasi, izin lokasi | Bisa masuk dengan akun yang sama dengan web |
+| 4. Data & rules (Spark) ✅ | Pindahkan Functions akun ke client + rules, `src/domain/`, skrip seed emulator, rules untuk seller/listing/discovery | Tanpa Cloud Functions, semua Rp0 |
+| 5. Beli ✅ | Peta, daftar, detail (preview seller lewat kartu di detail) | Discovery nyata di HP |
+| 6. Jual ✅ | Aktivasi seller (titik awal privat), tambah barang dengan 3–5 foto, tarik barang, kuota 5 slot (payout, pindah titik, edit barang belum) | Seller bisa posting dari HP |
+| 7. Bayar ✅ | Checkout hold 5 menit, pembayaran simulasi, fee 2% pembeli, daftar pesanan | Transaksi simulasi end-to-end |
+| 8. Transaksi ✅ | Bagian 1: quick chat per pesanan (filter nomor HP/rekening/link/alamat sebagai pencegah, rules menahan deret angka ≥10 dan link), jadwal serah terima (penjual usul titik umum dekat area lapak + jendela 1 jam 07.00–22.00 WIB sebelum batas; pembeli terima/minta ubah), realtime hanya saat app terbuka, tanpa notifikasi push. Bagian 2: Purchase Snapshot (cacat, kelengkapan, ukuran, jumlah foto) ikut tersimpan di pesanan; cek kehadiran 100 m mulai 15 menit sebelum sampai 15 menit setelah jendela (jarak dihitung HP, yang disimpan hanya jarak, akurasi, dan waktu); pembeli periksa barang lalu terima atau klaim tidak sesuai (5 alasan + penjelasan), penjual menyerahkan (transaksi selesai, uang simulasi diteruskan) atau menjawab klaim (akui = refund simulasi, bantah = ditinjau). Bila jendela habis sebelum keduanya hadir, penjual mengusulkan jadwal baru dan kehadiran lama dihapus. Rules order berubah (pesanan baru wajib membawa snapshot): klien web dan APK lama tidak bisa membayar setelah rules ini dipasang. Belum: no-show dan strike, jalur barang palsu, foto bukti klaim, pasang ulang barang setelah refund | Alur sukses + mismatch |
+| 9. Tier & revenue ✅ | Tier Basic/Verified/Trusted dari serah terima selesai dengan orang berbeda, kuota slot per tier, batas pembelian berjalan per tier, beli slot tambahan (simulasi), tangga tier di Akun, tier penjual di Trust Summary. Rules bayar berubah lagi (profil pembeli ikut ditulis): klien web dan APK lama tidak bisa membayar setelah rules ini dipasang | Aturan bisnis aktif |
+| 10. Rilis | Polish, impeccable `audit`, APK release dibangun lokal, dibagikan langsung ke tim | APK uji |
 
 ---
 
@@ -159,17 +159,56 @@ dari server functions ke API ini.
 
 **Sudah diputuskan (2026-11-28):**
 - Stack: **Expo React Native**.
-- Backend bersama (Cloud Functions): **dibangun pemilik app mobile sendiri**. Website menyusul
-  memakai API yang sama, dikoordinasikan dengan teman web.
+- Backend bersama: **dibangun pemilik app mobile sendiri**. Website menyusul memakai data dan
+  rules Firestore yang sama, dikoordinasikan dengan teman web. (Awalnya Cloud Functions, diganti
+  client + rules karena paket Spark, lihat poin biaya di bawah.)
 - "Map original" = **peta jalan asli** (MapLibre + OpenFreeMap seperti web, atau Google Maps).
 - Quick chat = **template pesan cepat + ketik bebas**, dengan filter nomor HP, link, alamat, dan
   rekening. Chat terikat transaksi, bukan DM bebas.
+- Platform: **Android dulu**, iOS menyusul (sebagian besar tim memakai Android). Kode tetap Expo
+  lintas platform: fitur dikembangkan dan diuji di Android (emulator + HP), iOS hanya dicek
+  singkat di akhir tiap fase supaya tidak rusak. APK uji dibagikan langsung (lihat poin biaya).
+  Nama paket Android: `com.jualokal.app` (permanen). `ios.bundleIdentifier` ditunda.
+- Pengembangan memakai **dev build Android** (`expo-dev-client`), bukan Expo Go, karena peta
+  MapLibre dan Google Sign-In butuh kode native.
+- **Biaya Rp0 (capstone):** Firebase paket **Spark, tanpa kartu**. Konsekuensinya:
+  - Tidak ada Cloud Functions dan Cloud Storage di project hosted. Logika ditulis di client
+    (`src/domain/`), dan Firestore rules menjadi penjaga utama: validasi field, pemilik dokumen,
+    dan transisi status. Functions akun yang sudah ada (`ensureMemberProfile`,
+    `completeSimulatedVerification`) akan dipindah ke client + rules.
+  - **Privasi dilonggarkan secara sadar:** Home Anchor tetap disimpan privat (hanya pemilik
+    yang bisa membaca), tapi discovery memakai **titik publik yang disamarkan** (dibulatkan
+    sekitar 1 km). Distance Band dihitung di client dari titik samaran itu.
+  - Foto listing **dikompres lalu disimpan di Firestore** (diputuskan 2026-11-28, tanpa
+    Cloudinary): 3–5 foto per barang, sisi terpanjang 1000 px JPEG, satu dokumen per foto di
+    `listing_photos/{listingId}_{i}` (maks ±900 KB base64). Thumbnail 240 px ikut di dokumen
+    listing supaya Beranda tanpa baca tambahan; foto penuh hanya dibaca di layar detail.
+  - Kuota 5 slot dijaga rules lewat counter di dokumen lapak yang wajib berubah dalam batch
+    yang sama dengan listing. Titik awal seller dipilih sekali (belum bisa dipindah).
+  - Pembayaran **tetap simulasi**, tanpa gateway. Notifikasi push opsional.
+  - APK dibangun lokal dan dibagikan langsung (tanpa Play Console). iOS tidak dikejar.
+  - Selama develop tetap memakai emulator. Project Spark dibuat menjelang uji tim atau demo.
+
+- **Checkout (diputuskan 2026-11-29):** hold 5 menit dihitung dari waktu server, biaya layanan
+  **2% ditanggung pembeli** (dibulatkan ke rupiah terdekat), pembayaran **simulasi**, dan batas
+  serah terima **3 hari sejak pembayaran berhasil**. Pesanan disimpan di `orders/{listingId}`,
+  jadi satu barang tidak bisa terjual dua kali. Tanpa server, beberapa aturan belum bisa dipaksa:
+  satu hold per pembeli, batas jumlah pembelian aktif, dan pola lepas lalu tahan lagi berulang.
+
+- **Tier dan slot (diputuskan 2026-11-29):** satu tier per anggota, dihitung dari serah terima
+  yang selesai sebagai pembeli maupun penjual. Basic → **Verified** (3 serah terima dengan ≥ 3
+  orang berbeda) → **Trusted** (10 serah terima dengan ≥ 5 orang berbeda). Kuota barang aktif
+  **5 / 10 / 20**, batas pembelian berjalan **1 / 3 / 5**. Slot tambahan **permanen Rp5.000**
+  per slot, maksimal +5 (simulasi, bukti di `slot_purchases`). Tanpa server, tiap anggota
+  men-settle profilnya sendiri setelah pesanan berakhir (penanda `settled_<peran>` di pesanan);
+  pesanan yang macet lewat batas 3 hari bisa dilepas pembeli dari hitungan pembelian berjalan.
+  Belum: penurunan tier karena strike atau sengketa (Buyer Tier Reset).
 
 **Masih terbuka:**
-1. Android dulu atau Android + iOS? Sudah ada project Firebase hosted?
-2. **Payment:** sandbox atau uang asli? Gateway apa? Berapa fee transaksi, dan siapa yang membayar?
-3. **Tier & slot:** syarat naik tier, kuota listing per tier, harga slot tambahan.
-4. **3 hari:** dihitung dari kapan?
+1. Siapa yang membuat project Firebase Spark, dan kapan (cukup menjelang uji tim)?
+2. ~~Fee transaksi~~ → diputuskan: 2% ditanggung pembeli (simulasi).
+3. ~~Tier & slot~~ → diputuskan: lihat "Tier dan slot" di atas.
+4. ~~3 hari~~ → diputuskan: sejak pembayaran berhasil.
 5. **Deadline & lingkup:** kapan app harus bisa didemokan, fitur mana yang wajib di versi pertama?
 
 ---

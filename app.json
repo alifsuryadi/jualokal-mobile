@@ -1,0 +1,68 @@
+{
+  "expo": {
+    "name": "Jualokal",
+    "slug": "jualokal-mobile",
+    "scheme": "jualokal",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#f4fbef",
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.jualokal.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#173c2b",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-system-ui",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120,
+          "backgroundColor": "#f4fbef",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#121d16"
+          }
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Jualokal memakai lokasimu saat app dibuka untuk menampilkan lapak dalam radius 10 km. Lokasi tidak disimpan sebagai riwayat.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Jualokal memakai foto pilihanmu untuk barang yang kamu jual.",
+          "cameraPermission": "Jualokal memakai kamera untuk memotret barang yang kamu jual.",
+          "microphonePermission": false
+        }
+      ],
+      "./plugins/withReleaseSigning"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

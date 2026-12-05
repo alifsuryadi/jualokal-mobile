@@ -1,0 +1,741 @@
+rules_version = '2';
+
+// Paket Spark (tanpa Cloud Functions, lihat MOBILE_PLAN §7): app menulis langsung ke
+// Firestore, jadi rules inilah penjaga utamanya.
+// - Pengunjung tanpa akun tidak mendapat apa pun.
+// - Member hanya boleh membaca profilnya sendiri.
+// - Member hanya boleh MEMBUAT profil default miliknya sendiri (unverified, counter 0,
+//   tier dasar, tidak dibatasi), dan hanya boleh MENGUBAH status verifikasi simulasi
+//   dari `unverified` ke `simulated_verified`. Counter, tier, pembatasan, dan
+//   `created_at` tidak pernah bisa diubah dari client.
+// - Server web memakai Admin SDK, yang melewati rules ini, jadi web tidak terpengaruh.
+//   Repo web harus memakai file yang sama kalau berbagi project hosted.
+// - `lapak` (profil publik seller) dan `listings` hanya bisa dibaca member terverifikasi.
+//   Lokasi di dokumen itu hanya titik area yang dibulatkan ±1 km (`snapToAreaCell`),
+//   tidak pernah Home Anchor.
+// - Jual (feat/jual): titik awal seller disimpan di `seller_anchors/{uid}`, hanya bisa
+//   dibaca pemiliknya dan hanya dibuat sekali. Lapak publik memakai indeks sel grid
+//   (bilangan bulat) dan rules memastikan titik publik adalah tengah sel. Kuota slot
+//   (tier 5/10/20 + slot tambahan berbayar) dijaga counter `active_listing_count` di lapak yang wajib berubah dalam batch yang
+//   sama dengan listing yang dihitung (`last_listing_id`). Foto listing 3–5 dokumen
+//   `listing_photos/{listingId}_{i}`; thumbnail kecil ada di dokumen listing.
+// - Tier (feat/tier-slot): tier dihitung dari serah terima selesai + partner berbeda di
+//   profil. Bayar menaikkan `active_purchase_count` (batas 1/3/5); tiap pihak men-settle
+//   profilnya sendiri setelah pesanan berakhir, ditandai `settled_<peran>` di pesanan.
+// - Checkout (feat/checkout): pembeli menahan listing 5 menit (`hold_buyer_id`,
+//   `hold_started_at` = waktu server; hold kedaluwarsa otomatis dianggap tersedia). Bayar
+//   simulasi = satu tulisan berisi `orders/{listingId}` (id = listing, jadi tidak bisa terjual
+//   dua kali), listing jadi `sold`, dan slot lapak seller berkurang satu. Ketiganya saling
+//   mensyaratkan. Biaya layanan 2% = floor((harga × 2 + 50) / 100), sama dengan app.
+// - Chat dan jadwal (feat/chat-jadwal): pesan di `orders/{id}/messages` hanya untuk pembeli
+//   dan penjual, tidak bisa diubah atau dihapus. Pengaman di sini SENGAJA lebih sempit dari
+//   filter app (deret angka ≥ 10 dan http/www). Penjual mengusulkan jadwal (titik umum dekat
+//   lapaknya, jendela 1 jam di jam bulat 07.00–21.00 WIB, sebelum batas 3 hari); pembeli
+//   menerima atau minta ubah.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedViewer() {
+      return signedIn()
+        && get(/databases/$(database)/documents/member_profiles/$(request.auth.uid))
+          .data.identity_verification_status == 'simulated_verified';
+    }
+
+    function isSelf(memberId) {
+      return signedIn() && request.auth.uid == memberId;
+    }
+
+    function path(coll, id) {
+      return /databases/$(database)/documents/$(coll)/$(id);
+    }
+
+    function isOptionalText(value, max) {
+      return value == null || (value is string && value.size() <= max);
+    }
+
+    // ---- Jual ------------------------------------------------------------------
+
+    function isValidAnchor() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['lat', 'lng', 'created_at'])
+        && d.keys().hasAll(['lat', 'lng', 'created_at'])
+        && d.lat is number && d.lat >= -90 && d.lat <= 90
+        && d.lng is number && d.lng >= -180 && d.lng <= 180
+        && d.created_at == request.time;
+    }
+
+    // ---- Tier (MOBILE_PLAN §7) -----------------------------------------------------
+    // Basic → Verified (3 serah terima, ≥ 3 orang) → Trusted (10 serah terima, ≥ 5 orang).
+    // Field baru memakai default karena profil dan lapak lama belum memilikinya.
+
+    function tierRank(p) {
+      let h = p.get('successful_handover_count', 0);
+      let n = p.get('partner_ids', []).size();
+      return h >= 10 && n >= 5 ? 2 : (h >= 3 && n >= 3 ? 1 : 0);
+    }
+
+    function slotQuotaOf(p, lapak) {
+      return [5, 10, 20][tierRank(p)] + lapak.get('extra_slots', 0);
+    }
+
+    function purchaseLimitOf(p) {
+      return [1, 3, 5][tierRank(p)];
+    }
+
+    function publicNameOf(p) {
+      return p.public_last_initial == null
+        ? p.public_first_name
+        : p.public_first_name + ' ' + p.public_last_initial + '.';
+    }
+
+    function isNewLapak(sellerId) {
+      let d = request.resource.data;
+      let p = get(path('member_profiles', sellerId)).data;
+      return d.keys().hasOnly([
+          'seller_id', 'public_name', 'successful_handover_count', 'transaction_partner_count',
+          'area_lat', 'area_lng', 'area_row', 'area_col', 'area_cell', 'is_active',
+          'active_listing_count', 'last_listing_id', 'created_at', 'updated_at'])
+        && d.keys().hasAll([
+          'seller_id', 'public_name', 'successful_handover_count', 'transaction_partner_count',
+          'area_lat', 'area_lng', 'area_row', 'area_col', 'area_cell', 'is_active',
+          'active_listing_count', 'last_listing_id', 'created_at', 'updated_at'])
+        && p.identity_verification_status == 'simulated_verified'
+        && p.is_restricted == false
+        && d.seller_id == sellerId
+        && d.public_name == publicNameOf(p)
+        && d.successful_handover_count == p.successful_handover_count
+        && d.transaction_partner_count == p.transaction_partner_count
+        // Titik publik wajib tengah sel grid 0,01°, jadi titik awal tidak bisa ikut bocor.
+        && d.area_row is int && d.area_col is int
+        && math.abs(d.area_lat - (d.area_row + 0.5) * 0.01) < 0.000001
+        && math.abs(d.area_lng - (d.area_col + 0.5) * 0.01) < 0.000001
+        && d.area_cell == string(d.area_row) + '_' + string(d.area_col)
+        && d.is_active == true
+        && d.active_listing_count == 0
+        && d.last_listing_id == null
+        && d.created_at == request.time
+        && d.updated_at == request.time
+        && existsAfter(path('seller_anchors', sellerId));
+    }
+
+    // Counter slot hanya boleh berubah ±1 bersama listing yang disebut `last_listing_id`.
+    function isSlotChange(sellerId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let listingId = after.last_listing_id;
+      return after.diff(before).affectedKeys().hasOnly(['active_listing_count', 'last_listing_id', 'updated_at'])
+        && after.updated_at == request.time
+        && listingId is string
+        && (
+          (after.active_listing_count == before.active_listing_count + 1
+            && after.active_listing_count <= slotQuotaOf(get(path('member_profiles', sellerId)).data, before)
+            && !exists(path('listings', listingId))
+            && getAfter(path('listings', listingId)).data.status == 'active'
+            && getAfter(path('listings', listingId)).data.seller_id == sellerId)
+          ||
+          (after.active_listing_count == before.active_listing_count - 1
+            && after.active_listing_count >= 0
+            && get(path('listings', listingId)).data.status == 'active'
+            && getAfter(path('listings', listingId)).data.status == 'withdrawn'
+            && getAfter(path('listings', listingId)).data.seller_id == sellerId)
+        );
+    }
+
+    // Slot tambahan permanen (Rp5.000, simulasi), maks. +5, bersama bukti `slot_purchases`.
+    function isSlotPurchase(sellerId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let n = after.get('extra_slots', 0);
+      return after.diff(before).affectedKeys().hasOnly(['extra_slots', 'updated_at'])
+        && n == before.get('extra_slots', 0) + 1
+        && n <= 5
+        && !exists(path('slot_purchases', sellerId + '_' + string(n)))
+        && existsAfter(path('slot_purchases', sellerId + '_' + string(n)))
+        && after.updated_at == request.time;
+    }
+
+    function isNewSlotPurchase(purchaseId) {
+      let d = request.resource.data;
+      let uid = request.auth.uid;
+      return d.keys().hasOnly(['seller_id', 'index', 'price_idr', 'status', 'created_at'])
+        && d.keys().hasAll(['seller_id', 'index', 'price_idr', 'status', 'created_at'])
+        && d.seller_id == uid
+        && d.index is int && d.index >= 1 && d.index <= 5
+        && purchaseId == uid + '_' + string(d.index)
+        && d.price_idr == 5000
+        && d.status == 'paid_simulated'
+        && d.created_at == request.time
+        && getAfter(path('lapak', uid)).data.get('extra_slots', 0) == d.index;
+    }
+
+    // Trust Summary publik di lapak menyalin angka serah terima profil pemiliknya.
+    function isLapakStatsSync(sellerId) {
+      let after = request.resource.data;
+      let p = getAfter(path('member_profiles', sellerId)).data;
+      return after.diff(resource.data).affectedKeys()
+          .hasOnly(['successful_handover_count', 'transaction_partner_count', 'updated_at'])
+        && after.successful_handover_count == p.get('successful_handover_count', 0)
+        && after.transaction_partner_count == p.get('transaction_partner_count', 0)
+        && after.updated_at == request.time;
+    }
+
+    function photoExistsAfter(listingId, index) {
+      return existsAfter(path('listing_photos', listingId + '_' + string(index)));
+    }
+
+    // ---- Checkout ---------------------------------------------------------------
+
+    function isHoldLive(data) {
+      return data.get('hold_buyer_id', null) != null
+        && data.get('hold_started_at', null) != null
+        && data.hold_started_at + duration.value(5, 'm') > request.time;
+    }
+
+    function isHold() {
+      let r = resource.data;
+      let d = request.resource.data;
+      let uid = request.auth.uid;
+      let p = get(path('member_profiles', uid)).data;
+      return r.status == 'active'
+        && r.seller_id != uid
+        && !isHoldLive(r)
+        && d.diff(r).affectedKeys().hasOnly(['hold_buyer_id', 'hold_started_at'])
+        && d.hold_buyer_id == uid
+        && d.hold_started_at == request.time
+        && p.identity_verification_status == 'simulated_verified'
+        && p.is_restricted == false
+        && p.get('active_purchase_count', 0) < purchaseLimitOf(p);
+    }
+
+    function isHoldRelease() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return r.status == 'active'
+        && r.get('hold_buyer_id', null) == request.auth.uid
+        && d.diff(r).affectedKeys().hasOnly(['hold_buyer_id', 'hold_started_at'])
+        && d.hold_buyer_id == null
+        && d.hold_started_at == null;
+    }
+
+    function isPurchase(listingId) {
+      let r = resource.data;
+      let uid = request.auth.uid;
+      return r.status == 'active'
+        && r.get('hold_buyer_id', null) == uid
+        && isHoldLive(r)
+        && request.resource.data.diff(r).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'sold'
+        && existsAfter(path('orders', listingId))
+        && getAfter(path('orders', listingId)).data.buyer_id == uid
+        && getAfter(path('lapak', r.seller_id)).data.active_listing_count
+          == get(path('lapak', r.seller_id)).data.active_listing_count - 1
+        && getAfter(path('lapak', r.seller_id)).data.last_listing_id == listingId;
+    }
+
+    // Pembeli mengurangi slot seller hanya bersama penjualan listing itu sendiri.
+    function isSaleSlotChange(sellerId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let listingId = after.last_listing_id;
+      return after.diff(before).affectedKeys().hasOnly(['active_listing_count', 'last_listing_id', 'updated_at'])
+        && after.updated_at == request.time
+        && listingId is string
+        && after.active_listing_count == before.active_listing_count - 1
+        && after.active_listing_count >= 0
+        && get(path('listings', listingId)).data.seller_id == sellerId
+        && get(path('listings', listingId)).data.status == 'active'
+        && getAfter(path('listings', listingId)).data.status == 'sold'
+        && getAfter(path('orders', listingId)).data.buyer_id == request.auth.uid;
+    }
+
+    function isNewOrder(orderId) {
+      let d = request.resource.data;
+      let uid = request.auth.uid;
+      let listing = get(path('listings', orderId)).data;
+      let lapak = get(path('lapak', listing.seller_id)).data;
+      let buyer = get(path('member_profiles', uid)).data;
+      return d.keys().hasOnly([
+          'order_id', 'listing_id', 'buyer_id', 'seller_id', 'title', 'price_idr', 'fee_idr',
+          'total_idr', 'category', 'condition', 'defects', 'included', 'size', 'photo_count', 'thumb', 'photo_keys',
+          'seller_public_name', 'buyer_public_name', 'status', 'escrow', 'paid_at'])
+        && d.keys().hasAll([
+          'order_id', 'listing_id', 'buyer_id', 'seller_id', 'title', 'price_idr', 'fee_idr',
+          'total_idr', 'category', 'condition', 'defects', 'included', 'size', 'photo_count', 'thumb', 'photo_keys',
+          'seller_public_name', 'buyer_public_name', 'status', 'escrow', 'paid_at'])
+        && d.order_id == orderId
+        && d.listing_id == orderId
+        && d.buyer_id == uid
+        && d.seller_id == listing.seller_id
+        && d.title == listing.title
+        && d.price_idr == listing.price_idr
+        && d.fee_idr == math.floor((listing.price_idr * 2 + 50) / 100)
+        && d.total_idr == d.price_idr + d.fee_idr
+        && d.category == listing.category
+        && d.condition == listing.condition
+        && d.defects == listing.get('defects', null)
+        && d.included == listing.get('included', null)
+        && d.size == listing.get('size', null)
+        && d.photo_count == listing.get('photo_count', 0)
+        && d.thumb == listing.get('thumb', null)
+        && d.photo_keys == listing.get('photo_keys', [])
+        && d.seller_public_name == lapak.public_name
+        && d.buyer_public_name == publicNameOf(buyer)
+        && d.status == 'paid'
+        && d.escrow == 'held_simulated'
+        && d.paid_at == request.time
+        && listing.get('hold_buyer_id', null) == uid
+        && isHoldLive(listing)
+        && getAfter(path('listings', orderId)).data.status == 'sold'
+        // Pembelian aktif pembeli naik +1 dalam batch yang sama (batas mengikuti tier).
+        && getAfter(path('member_profiles', uid)).data.get('last_order_id', null) == orderId
+        && getAfter(path('member_profiles', uid)).data.get('active_purchase_count', 0)
+          == buyer.get('active_purchase_count', 0) + 1;
+    }
+
+    // ---- Chat dan jadwal ---------------------------------------------------------
+
+    function isParty(order) {
+      return signedIn() && (order.buyer_id == request.auth.uid || order.seller_id == request.auth.uid);
+    }
+
+    function isNewMessage(order) {
+      let d = request.resource.data;
+      return isParty(order)
+        && d.keys().hasOnly(['sender_id', 'text', 'created_at'])
+        && d.keys().hasAll(['sender_id', 'text', 'created_at'])
+        && d.sender_id == request.auth.uid
+        && d.text is string && d.text.size() >= 1 && d.text.size() <= 500 && d.text == d.text.trim()
+        && d.created_at == request.time
+        && !d.text.matches('(?s).*[0-9]{10,}.*')
+        && !d.text.lower().matches('(?s).*(https?://|www[.]).*');
+    }
+
+    function wibHourOf(t) {
+      return (t.hours() + 7) % 24;
+    }
+
+    function isProposal() {
+      let r = resource.data;
+      let d = request.resource.data;
+      let lapak = get(path('lapak', r.seller_id)).data;
+      let start = d.schedule_start_at;
+      return request.auth.uid == r.seller_id
+        && r.status == 'paid'
+        // Setelah ada yang hadir, jadwal baru hanya boleh bila jendela sudah lewat tanpa
+        // serah terima; catatan kehadiran lama ikut dihapus.
+        && (!handoverStarted(r) || rescheduleAfterWindow(r))
+        && !handoverStarted(d)
+        && d.diff(r).affectedKeys().hasOnly([
+          'schedule_status', 'schedule_point_name', 'schedule_lat', 'schedule_lng',
+          'schedule_start_at', 'schedule_updated_at',
+          'presence_buyer_at', 'presence_buyer_distance_m', 'presence_buyer_accuracy_m',
+          'presence_seller_at', 'presence_seller_distance_m', 'presence_seller_accuracy_m'])
+        && d.schedule_status == 'proposed'
+        && d.schedule_point_name is string
+        && d.schedule_point_name.size() >= 3 && d.schedule_point_name.size() <= 80
+        && d.schedule_point_name == d.schedule_point_name.trim()
+        && d.schedule_lat is number && d.schedule_lng is number
+        // Titik umum di sekitar lapak (±0,1° ≈ 11 km), bukan sembarang tempat.
+        && math.abs(d.schedule_lat - lapak.area_lat) < 0.1
+        && math.abs(d.schedule_lng - lapak.area_lng) < 0.1
+        && start is timestamp
+        && start > request.time
+        && start + duration.value(1, 'h') <= r.paid_at + duration.value(3, 'd')
+        && start.minutes() == 0 && start.seconds() == 0
+        && wibHourOf(start) >= 7 && wibHourOf(start) <= 21
+        && d.schedule_updated_at == request.time;
+    }
+
+    function isScheduleResponse() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return request.auth.uid == r.buyer_id
+        && r.status == 'paid'
+        && !handoverStarted(r)
+        && r.get('schedule_status', 'none') == 'proposed'
+        && r.schedule_start_at > request.time
+        && d.diff(r).affectedKeys().hasOnly(['schedule_status', 'schedule_updated_at'])
+        && d.schedule_status in ['accepted', 'change_requested']
+        && d.schedule_updated_at == request.time;
+    }
+
+    // ---- Serah terima --------------------------------------------------------------
+    // Kehadiran dinyatakan HP masing-masing (jarak ≤ 100 m, akurasi ≤ 100 m); rules hanya
+    // memeriksa waktu, pihak, dan bentuknya. Koordinat tidak disimpan.
+
+    function handoverStarted(r) {
+      return r.keys().hasAny(['presence_buyer_at', 'presence_seller_at']);
+    }
+
+    function rescheduleAfterWindow(r) {
+      return r.get('schedule_status', 'none') == 'accepted'
+        && !('buyer_confirmed_at' in r)
+        && request.time > r.schedule_start_at + duration.value(75, 'm');
+    }
+
+    function bothPresent(r) {
+      return r.keys().hasAll(['presence_buyer_at', 'presence_seller_at']);
+    }
+
+    function roleOf(r) {
+      return request.auth.uid == r.buyer_id ? 'buyer' : (request.auth.uid == r.seller_id ? 'seller' : 'none');
+    }
+
+    function isPresence() {
+      let r = resource.data;
+      let d = request.resource.data;
+      let role = roleOf(r);
+      let at = 'presence_' + role + '_at';
+      let dist = 'presence_' + role + '_distance_m';
+      let acc = 'presence_' + role + '_accuracy_m';
+      return role != 'none'
+        && r.status == 'paid'
+        && r.get('schedule_status', 'none') == 'accepted'
+        && !(at in r)
+        && d.diff(r).affectedKeys().hasOnly([at, dist, acc])
+        && d[at] == request.time
+        && d[dist] is int && d[dist] >= 0 && d[dist] <= 100
+        && d[acc] is int && d[acc] >= 0 && d[acc] <= 100
+        // Dibuka 15 menit sebelum jendela 1 jam, ditutup 15 menit setelahnya.
+        && request.time >= r.schedule_start_at - duration.value(15, 'm')
+        && request.time <= r.schedule_start_at + duration.value(75, 'm');
+    }
+
+    function isBuyerConfirm() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return request.auth.uid == r.buyer_id
+        && r.status == 'paid'
+        && bothPresent(r)
+        && !('buyer_confirmed_at' in r)
+        && d.diff(r).affectedKeys().hasOnly(['buyer_confirmed_at'])
+        && d.buyer_confirmed_at == request.time;
+    }
+
+    // Penjual menyerahkan setelah pembeli menerima: tulisan ini sekaligus menyelesaikan transaksi.
+    function isSellerConfirm() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return request.auth.uid == r.seller_id
+        && r.status == 'paid'
+        && 'buyer_confirmed_at' in r
+        && !('seller_confirmed_at' in r)
+        && d.diff(r).affectedKeys().hasOnly(['seller_confirmed_at', 'status', 'escrow', 'completed_at'])
+        && d.seller_confirmed_at == request.time
+        && d.status == 'completed'
+        && d.escrow == 'released_simulated'
+        && d.completed_at == request.time;
+    }
+
+    // Penanda settle/lepas di pesanan, wajib bersama perubahan profil pihak itu sendiri.
+    function isSettleMark(orderId) {
+      let r = resource.data;
+      let d = request.resource.data;
+      let key = 'settled_' + roleOf(r);
+      let p = getAfter(path('member_profiles', request.auth.uid)).data;
+      return roleOf(r) != 'none'
+        && r.status in ['completed', 'refunded', 'disputed']
+        && !(key in r)
+        && d.diff(r).affectedKeys().hasOnly([key])
+        && d[key] == true
+        && p.get('last_order_id', null) == orderId
+        && p.updated_at == request.time;
+    }
+
+    function isReleaseMark(orderId) {
+      let r = resource.data;
+      let d = request.resource.data;
+      let p = getAfter(path('member_profiles', request.auth.uid)).data;
+      return request.auth.uid == r.buyer_id
+        && r.status in ['paid', 'mismatch_claimed']
+        && request.time > r.paid_at + duration.value(3, 'd')
+        && !('released_buyer' in r)
+        && d.diff(r).affectedKeys().hasOnly(['released_buyer'])
+        && d.released_buyer == true
+        && p.get('last_order_id', null) == orderId
+        && p.updated_at == request.time;
+    }
+
+    function isMismatchClaim() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return request.auth.uid == r.buyer_id
+        && r.status == 'paid'
+        && bothPresent(r)
+        && !('buyer_confirmed_at' in r)
+        && d.diff(r).affectedKeys().hasOnly(['status', 'mismatch_reason', 'mismatch_note', 'mismatch_at'])
+        && d.status == 'mismatch_claimed'
+        && d.mismatch_reason in ['wrong_item', 'undisclosed_damage', 'condition', 'size', 'missing_parts']
+        && d.mismatch_note is string
+        && d.mismatch_note.size() >= 10 && d.mismatch_note.size() <= 300
+        && d.mismatch_note == d.mismatch_note.trim()
+        && !d.mismatch_note.matches('(?s).*[0-9]{10,}.*')
+        && !d.mismatch_note.lower().matches('(?s).*(https?://|www[.]).*')
+        && d.mismatch_at == request.time;
+    }
+
+    function isMismatchResponse() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return request.auth.uid == r.seller_id
+        && r.status == 'mismatch_claimed'
+        && d.mismatch_responded_at == request.time
+        && (
+          (d.diff(r).affectedKeys().hasOnly(['status', 'escrow', 'mismatch_response', 'mismatch_responded_at'])
+            && d.mismatch_response == 'acknowledged'
+            && d.status == 'refunded'
+            && d.escrow == 'refunded_simulated')
+          || (d.diff(r).affectedKeys().hasOnly(['status', 'mismatch_response', 'mismatch_responded_at'])
+            && d.mismatch_response == 'contested'
+            && d.status == 'disputed'
+            && d.escrow == 'held_simulated')
+        );
+    }
+
+    function isNewListing(listingId) {
+      let d = request.resource.data;
+      let uid = request.auth.uid;
+      let lapakBefore = get(path('lapak', uid)).data;
+      let lapakAfter = getAfter(path('lapak', uid)).data;
+      return d.keys().hasOnly([
+          'listing_id', 'seller_id', 'title', 'category', 'condition', 'price_idr', 'photo_keys',
+          'photo_count', 'thumb', 'status', 'published_at', 'area_lat', 'area_lng',
+          'defects', 'included', 'size'])
+        && d.keys().hasAll([
+          'listing_id', 'seller_id', 'title', 'category', 'condition', 'price_idr', 'photo_keys',
+          'photo_count', 'thumb', 'status', 'published_at', 'area_lat', 'area_lng',
+          'defects', 'included', 'size'])
+        && d.listing_id == listingId
+        && d.seller_id == uid
+        && d.title is string && d.title.size() >= 3 && d.title.size() <= 80 && d.title == d.title.trim()
+        && d.category in ['pakaian', 'aksesori', 'elektronik_kecil', 'buku', 'mainan', 'hobi', 'rumah_tangga']
+        && d.condition in ['seperti_baru', 'sangat_baik', 'baik', 'cukup']
+        && d.price_idr is int && d.price_idr >= 1000 && d.price_idr <= 100000000
+        && d.photo_keys == []
+        && d.photo_count is int && d.photo_count >= 3 && d.photo_count <= 5
+        && d.thumb is string && d.thumb.size() <= 40000
+        && d.status == 'active'
+        && d.published_at == request.time
+        && d.area_lat == lapakBefore.area_lat
+        && d.area_lng == lapakBefore.area_lng
+        && isOptionalText(d.defects, 300)
+        && isOptionalText(d.included, 300)
+        && isOptionalText(d.size, 120)
+        && lapakAfter.active_listing_count == lapakBefore.active_listing_count + 1
+        && lapakAfter.last_listing_id == listingId
+        && photoExistsAfter(listingId, 0)
+        && photoExistsAfter(listingId, 1)
+        && photoExistsAfter(listingId, 2)
+        && (d.photo_count < 4 || photoExistsAfter(listingId, 3))
+        && (d.photo_count < 5 || photoExistsAfter(listingId, 4));
+    }
+
+    function isWithdrawal(listingId) {
+      let uid = request.auth.uid;
+      return resource.data.seller_id == uid
+        && resource.data.status == 'active'
+        && !isHoldLive(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'withdrawn'
+        && getAfter(path('lapak', uid)).data.active_listing_count
+          == get(path('lapak', uid)).data.active_listing_count - 1
+        && getAfter(path('lapak', uid)).data.last_listing_id == listingId;
+    }
+
+    function isNewPhoto(photoId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['listing_id', 'seller_id', 'index', 'data', 'created_at'])
+        && d.keys().hasAll(['listing_id', 'seller_id', 'index', 'data', 'created_at'])
+        && d.seller_id == request.auth.uid
+        && d.listing_id is string
+        && d.index is int && d.index >= 0 && d.index <= 4
+        && photoId == d.listing_id + '_' + string(d.index)
+        && d.data is string && d.data.size() >= 1000 && d.data.size() <= 900000
+        && d.created_at == request.time;
+    }
+
+    function isDefaultProfile(memberId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'member_id', 'public_first_name', 'public_last_initial', 'profile_picture_path',
+          'identity_verification_status', 'identity_verified_at', 'verification_provider_reference',
+          'successful_handover_count', 'transaction_partner_count', 'buyer_tier', 'is_restricted',
+          'created_at', 'updated_at'])
+        && d.keys().hasAll([
+          'member_id', 'public_first_name', 'public_last_initial', 'profile_picture_path',
+          'identity_verification_status', 'identity_verified_at', 'verification_provider_reference',
+          'successful_handover_count', 'transaction_partner_count', 'buyer_tier', 'is_restricted',
+          'created_at', 'updated_at'])
+        && d.member_id == memberId
+        && d.public_first_name == null
+        && d.public_last_initial == null
+        && d.profile_picture_path == null
+        && d.identity_verification_status == 'unverified'
+        && d.identity_verified_at == null
+        && d.verification_provider_reference == null
+        && d.successful_handover_count == 0
+        && d.transaction_partner_count == 0
+        && d.buyer_tier == 'verified_buyer'
+        && d.is_restricted == false
+        && d.created_at == request.time
+        && d.updated_at == request.time;
+    }
+
+    function isValidFirstName(name) {
+      return name is string && name.size() >= 1 && name.size() <= 50 && name == name.trim();
+    }
+
+    function isValidLastInitial(initial) {
+      return initial == null
+        || (initial is string && initial.size() == 1 && initial == initial.upper() && initial != ' ');
+    }
+
+    function isPurchaseCount(memberId) {
+      let r = resource.data;
+      let d = request.resource.data;
+      let orderId = d.get('last_order_id', null);
+      return d.diff(r).affectedKeys().hasOnly(['active_purchase_count', 'last_order_id', 'updated_at'])
+        && orderId is string
+        && !exists(path('orders', orderId))
+        && getAfter(path('orders', orderId)).data.buyer_id == memberId
+        && d.active_purchase_count == r.get('active_purchase_count', 0) + 1
+        && d.active_purchase_count <= purchaseLimitOf(r)
+        && d.updated_at == request.time;
+    }
+
+    function decremented(n) {
+      return n > 0 ? n - 1 : 0;
+    }
+
+    // Settle: satu pesanan yang SUDAH berakhir (status sebelum batch) dihitung sekali per pihak.
+    function isSettlement(memberId) {
+      let r = resource.data;
+      let d = request.resource.data;
+      let orderId = d.get('last_order_id', null);
+      let order = get(path('orders', orderId)).data;
+      let role = order.buyer_id == memberId ? 'buyer' : (order.seller_id == memberId ? 'seller' : 'none');
+      let other = role == 'buyer' ? order.seller_id : order.buyer_id;
+      let partners = r.get('partner_ids', []);
+      let completed = order.status == 'completed';
+      let active = r.get('active_purchase_count', 0);
+      return orderId is string
+        && role != 'none'
+        && order.status in ['completed', 'refunded', 'disputed']
+        && order.get('settled_' + role, false) == false
+        && getAfter(path('orders', orderId)).data.get('settled_' + role, false) == true
+        && d.diff(r).affectedKeys().hasOnly([
+          'active_purchase_count', 'successful_handover_count', 'transaction_partner_count',
+          'partner_ids', 'last_order_id', 'updated_at'])
+        && d.get('active_purchase_count', 0)
+          == (role == 'buyer' && order.get('released_buyer', false) == false ? decremented(active) : active)
+        && d.successful_handover_count == r.successful_handover_count + (completed ? 1 : 0)
+        && d.get('partner_ids', []) == (completed && !(other in partners) ? partners.concat([other]) : partners)
+        && d.transaction_partner_count == d.get('partner_ids', []).size()
+        && d.updated_at == request.time;
+    }
+
+    // Pesanan macet lewat batas 3 hari (tanpa serah terima): pembeli melepasnya dari hitungan
+    // pembelian aktif. Tidak ada uang yang bergerak; bila nanti selesai, tetap dihitung.
+    function isPurchaseRelease(memberId) {
+      let r = resource.data;
+      let d = request.resource.data;
+      let orderId = d.get('last_order_id', null);
+      let order = get(path('orders', orderId)).data;
+      return orderId is string
+        && order.buyer_id == memberId
+        && order.status in ['paid', 'mismatch_claimed']
+        && request.time > order.paid_at + duration.value(3, 'd')
+        && order.get('released_buyer', false) == false
+        && getAfter(path('orders', orderId)).data.get('released_buyer', false) == true
+        && d.diff(r).affectedKeys().hasOnly(['active_purchase_count', 'last_order_id', 'updated_at'])
+        && d.active_purchase_count == decremented(r.get('active_purchase_count', 0))
+        && d.updated_at == request.time;
+    }
+
+    function isSimulatedVerification(memberId) {
+      let d = request.resource.data;
+      return resource.data.identity_verification_status == 'unverified'
+        && d.diff(resource.data).affectedKeys().hasOnly([
+          'public_first_name', 'public_last_initial', 'identity_verification_status',
+          'identity_verified_at', 'verification_provider_reference', 'updated_at'])
+        && isValidFirstName(d.public_first_name)
+        && isValidLastInitial(d.public_last_initial)
+        && d.identity_verification_status == 'simulated_verified'
+        && d.identity_verified_at == request.time
+        && d.verification_provider_reference == 'simulation/' + memberId
+        && d.updated_at == request.time;
+    }
+
+    match /member_profiles/{memberId} {
+      allow get: if isSelf(memberId);
+      allow list: if signedIn() && resource.data.member_id == request.auth.uid;
+      allow create: if isSelf(memberId) && isDefaultProfile(memberId);
+      allow update: if isSelf(memberId)
+        && (isSimulatedVerification(memberId) || isPurchaseCount(memberId) || isSettlement(memberId)
+          || isPurchaseRelease(memberId));
+      allow delete: if false;
+    }
+
+    match /seller_anchors/{sellerId} {
+      allow get: if isSelf(sellerId);
+      allow create: if isSelf(sellerId) && isValidAnchor();
+      allow list, update, delete: if false;
+    }
+
+    match /lapak/{sellerId} {
+      allow get, list: if isVerifiedViewer();
+      allow create: if isSelf(sellerId) && isNewLapak(sellerId);
+      allow update: if (isSelf(sellerId) && (isSlotChange(sellerId) || isSlotPurchase(sellerId) || isLapakStatsSync(sellerId)))
+        || (signedIn() && !isSelf(sellerId) && isSaleSlotChange(sellerId));
+      allow delete: if false;
+    }
+
+    // Rules bukan filter: query listing orang lain WAJIB menyertakan `status == 'active'`;
+    // query milik sendiri WAJIB menyertakan `seller_id == uid`.
+    match /listings/{listingId} {
+      allow get: if isVerifiedViewer()
+        && (resource.data.status == 'active' || resource.data.seller_id == request.auth.uid);
+      allow list: if isVerifiedViewer()
+        && (resource.data.status == 'active' || resource.data.seller_id == request.auth.uid);
+      allow create: if signedIn() && isNewListing(listingId);
+      allow update: if signedIn()
+        && (isWithdrawal(listingId) || isHold() || isHoldRelease() || isPurchase(listingId));
+      allow delete: if false;
+    }
+
+    match /listing_photos/{photoId} {
+      allow get: if signedIn() && (resource.data.seller_id == request.auth.uid || isVerifiedViewer());
+      allow create: if signedIn() && isNewPhoto(photoId);
+      allow list, update, delete: if false;
+    }
+
+    match /slot_purchases/{purchaseId} {
+      allow get: if signedIn() && resource.data.seller_id == request.auth.uid;
+      allow create: if signedIn() && isNewSlotPurchase(purchaseId);
+      allow list, update, delete: if false;
+    }
+
+    match /orders/{orderId} {
+      allow get, list: if signedIn()
+        && (resource.data.buyer_id == request.auth.uid || resource.data.seller_id == request.auth.uid);
+      allow create: if signedIn() && isNewOrder(orderId);
+      allow update: if signedIn()
+        && (isProposal() || isScheduleResponse() || isPresence() || isBuyerConfirm() || isSellerConfirm()
+          || isMismatchClaim() || isMismatchResponse() || isSettleMark(orderId) || isReleaseMark(orderId));
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isParty(get(path('orders', orderId)).data);
+        allow create: if isNewMessage(get(path('orders', orderId)).data);
+        allow update, delete: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
