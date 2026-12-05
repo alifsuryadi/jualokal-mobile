@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import { formatPriceFull } from '@/components/beranda/ItemCard';
 import { Icon } from '@/components/Icon';
 import { ListingImage } from '@/components/ListingImage';
+import { MeetingPointMap, OpenInMapsLink } from '@/components/MeetingPointMap';
 import { Button, Helper, Notice, Screen, ScreenTitle } from '@/components/ui';
 import { formatDeadline, formatRemaining, handoverDeadlineMs } from '@/domain/checkout';
 import {
@@ -120,6 +121,11 @@ export default function DetailTransaksi() {
     now,
   );
   const final = stage === 'completed' || stage === 'refunded' || stage === 'disputed' || stage === 'mismatch';
+  // Peta titik hanya selama transaksi berjalan; tiket yang sudah berakhir cukup nama tempatnya.
+  const point =
+    !final && schedule.pointName && schedule.lat !== null && schedule.lng !== null
+      ? { lat: schedule.lat, lng: schedule.lng, name: schedule.pointName }
+      : null;
   const title = stageTitle(stage, seller, other, schedule.status);
   const mePresent = seller ? t.sellerPresent : t.buyerPresent;
   const otherPresent = seller ? t.buyerPresent : t.sellerPresent;
@@ -349,6 +355,7 @@ export default function DetailTransaksi() {
             <Text style={[typography.body, styles.flex, { color: schedule.pointName ? colors.ink : colors.muted }]}>
               {schedule.pointName ?? 'Titik serah terima belum diatur'}
             </Text>
+            {point ? <OpenInMapsLink {...point} /> : null}
           </View>
           <View style={styles.line}>
             <Icon name="clock" color={colors.muted} size={20} />
@@ -360,6 +367,8 @@ export default function DetailTransaksi() {
               <Text style={[typography.body, styles.flex, { color: colors.muted }]}>Waktu belum diatur</Text>
             )}
           </View>
+          {/* Titik yang diusulkan atau disepakati, supaya keduanya tahu letaknya sebelum berangkat. */}
+          {point ? <MeetingPointMap {...point} /> : null}
           {schedule.status === 'accepted' && !final ? (
             <View style={styles.presence}>
               <PresenceLine label="Kamu" present={mePresent} />
