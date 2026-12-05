@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { TabScreen } from '@/components/TabScreen';
@@ -9,6 +9,7 @@ import { sellerInitials } from '@/domain/discovery';
 import { tierBenefits, tierRemainingCopy, TIERS, type MemberStats } from '@/domain/tier';
 import { publicName } from '@/lib/member';
 import { useSession } from '@/lib/session';
+import { setThemeChoice, useThemeChoice, type ThemeChoice } from '@/lib/themePreference';
 import { fetchMyTier, settleMyOrders, type MyTier } from '@/lib/tier';
 import { radius, spacing, touch, typography, useTheme } from '@/theme';
 
@@ -106,11 +107,57 @@ export default function AkunScreen() {
           ))}
         </View>
 
+        <ThemePicker />
+
         <Helper>Profil lengkap, laporan keamanan, dan pengaturan bahasa menyusul.</Helper>
 
         <Button variant="secondary" label="Keluar" onPress={handleSignOut} loading={busy} />
       </View>
     </TabScreen>
+  );
+}
+
+const THEME_OPTIONS: { id: ThemeChoice; label: string }[] = [
+  { id: 'system', label: 'Ikuti sistem' },
+  { id: 'light', label: 'Terang' },
+  { id: 'dark', label: 'Gelap' },
+];
+
+/** Pilihan tampilan: ikut sistem, selalu terang, atau selalu gelap (disimpan di HP ini). */
+function ThemePicker() {
+  const { colors } = useTheme();
+  const choice = useThemeChoice();
+  return (
+    <View style={styles.block}>
+      <Text accessibilityRole="header" style={[typography.titleSection, { color: colors.ink }]}>
+        Tampilan
+      </Text>
+      <View accessibilityRole="radiogroup" style={styles.themeRow}>
+        {THEME_OPTIONS.map((option) => {
+          const selected = option.id === choice;
+          return (
+            <Pressable
+              key={option.id}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              onPress={() => void setThemeChoice(option.id)}
+              style={[
+                styles.themeChip,
+                {
+                  backgroundColor: selected ? colors.selected : colors.surface,
+                  borderColor: selected ? colors.selectedLine : colors.lineStrong,
+                },
+              ]}
+            >
+              <Text style={[typography.labelChip, { color: selected ? colors.onSelected : colors.ink }]}>
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Helper>Ikuti sistem memakai pengaturan terang atau gelap HP-mu.</Helper>
+    </View>
   );
 }
 
@@ -227,4 +274,13 @@ const styles = StyleSheet.create({
     gap: spacing.snug,
   },
   value: { flexShrink: 1, textAlign: 'right' },
+  themeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tight },
+  themeChip: {
+    minHeight: touch.min,
+    paddingHorizontal: 16,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
