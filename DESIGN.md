@@ -366,6 +366,12 @@ components:
     typography: "{typography.caption}"
     rounded: "{rounded.bed}"
     padding: "11px 13px"
+  notice-info:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.caption}"
+    rounded: "14px"
+    padding: "11px 12px"
   bubble-me:
     backgroundColor: "{colors.shell}"
     textColor: "{colors.on-shell}"
@@ -575,6 +581,7 @@ The 5-minute checkout hold: a forest panel, 20px radius, with the mono 32px lime
 - **Grade pill (32px):** handover green with a check icon, "Kondisi: Baik".
 - **Changed notice:** lime wash, lime-line border, 14px radius, info icon; arrives with a single 1.8s lime-to-wash fade (`cubic-bezier(.16,1,.3,1)`) when motion is allowed.
 - **Held notice:** amber panel with a pause icon explaining, without threat, why a chat message was not sent.
+- **Info notice:** surface fill, 1px strong hairline, ink caption text, 14px radius. For neutral guidance such as "tautan sudah dikirim" or "verifikasi simulasi". (Was lime wash; lime on a note that is neither live nor near broke The Lime Is Live Rule.)
 
 ### Inputs / Fields
 - **Style:** 50px pill field, surface fill; the chat composer field shows a 1.5px `warn-line` stroke when it contains filtered content, with the offending fragment highlighted on `warn-bg`.
