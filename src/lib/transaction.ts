@@ -4,6 +4,8 @@ import {
   deleteField,
   doc,
   getDocFromServer,
+  getDocsFromServer,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -26,7 +28,8 @@ import {
   type MismatchReason,
   type PresenceVerdict,
 } from '@/domain/handover';
-import { messageDoc, proposalChange, responseChange, type ScheduleStatus } from '@/domain/schedule';
+import { messageDoc, proposalChange, responseChange } from '@/domain/schedule';
+import { orderProgress, type OrderProgress } from './orderProgress';
 import { readFix } from './useNearby';
 
 /**
@@ -71,21 +74,11 @@ export type Transaction = {
   included: string | null | undefined;
   size: string | null | undefined;
   photoCount: number;
-  buyerPresent: boolean;
-  sellerPresent: boolean;
-  buyerConfirmed: boolean;
   completedAtMs: number | null;
   /** Pembeli sudah melepas pesanan macet ini dari hitungan pembelian aktif. */
   released: boolean;
   mismatch: { reason: string; note: string; response: string | null } | null;
-  schedule: {
-    status: ScheduleStatus;
-    pointName: string | null;
-    lat: number | null;
-    lng: number | null;
-    startAtMs: number | null;
-  };
-};
+} & OrderProgress;
 
 function toTransaction(id: string, data: Record<string, unknown>, uid: string): Transaction {
   const ts = (value: unknown) => (value as Timestamp | undefined)?.toMillis?.() ?? null;
@@ -109,9 +102,6 @@ function toTransaction(id: string, data: Record<string, unknown>, uid: string): 
     included: data.included as string | null | undefined,
     size: data.size as string | null | undefined,
     photoCount: (data.photo_count as number | undefined) ?? 0,
-    buyerPresent: data.presence_buyer_at !== undefined,
-    sellerPresent: data.presence_seller_at !== undefined,
-    buyerConfirmed: data.buyer_confirmed_at !== undefined,
     completedAtMs: ts(data.completed_at),
     released: data.released_buyer === true,
     mismatch:
@@ -122,13 +112,7 @@ function toTransaction(id: string, data: Record<string, unknown>, uid: string): 
             response: (data.mismatch_response as string | undefined) ?? null,
           }
         : null,
-    schedule: {
-      status: (data.schedule_status as ScheduleStatus | undefined) ?? 'none',
-      pointName: (data.schedule_point_name as string | undefined) ?? null,
-      lat: (data.schedule_lat as number | undefined) ?? null,
-      lng: (data.schedule_lng as number | undefined) ?? null,
-      startAtMs: ts(data.schedule_start_at),
-    },
+    ...orderProgress(data),
   };
 }
 
@@ -147,6 +131,23 @@ export function watchTransaction(
 }
 
 export type Message = { id: string; senderId: string; text: string; createdAtMs: number; pending: boolean };
+
+/** Pesan terakhir satu obrolan untuk pratinjau di daftar Chat; `null` kalau belum ada pesan. */
+export function fetchLastMessage(orderId: string): Promise<{ mine: boolean; text: string; createdAtMs: number } | null> {
+  const uid = requireUid();
+  return withTimeout(
+    getDocsFromServer(query(collection(db, 'orders', orderId, 'messages'), orderBy('created_at', 'desc'), limit(1))),
+  ).then((snap) => {
+    const d = snap.docs[0];
+    if (!d) return null;
+    const data = d.data();
+    return {
+      mine: data.sender_id === uid,
+      text: data.text as string,
+      createdAtMs: (data.created_at as Timestamp | null)?.toMillis() ?? 0,
+    };
+  });
+}
 
 /** Pantau chat satu pesanan, terlama dulu. Pesan yang baru dikirim memakai perkiraan waktu. */
 export function watchMessages(

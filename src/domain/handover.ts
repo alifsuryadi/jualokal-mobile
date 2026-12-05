@@ -194,6 +194,68 @@ export function handoverStage(
   return phase === 'early' ? 'checkin-early' : 'checkin-open';
 }
 
+/** Judul tahap dari sudut pandang `role`; dipakai tiket transaksi dan daftar Pesanan. */
+export function stageTitle(stage: HandoverStage, role: Role, other: string, scheduleStatus: string): string {
+  const seller = role === 'seller';
+  switch (stage) {
+    case 'not-scheduled':
+      return scheduleStatus === 'proposed'
+        ? seller
+          ? 'Menunggu jawaban pembeli'
+          : 'Penjual mengusulkan jadwal'
+        : scheduleStatus === 'change_requested'
+          ? seller
+            ? 'Pembeli minta jadwal lain'
+            : 'Menunggu jadwal baru'
+          : seller
+            ? 'Atur jadwal serah terima'
+            : 'Menunggu jadwal dari penjual';
+    case 'checkin-early':
+      return 'Jadwal disepakati';
+    case 'checkin-open':
+      return 'Saatnya serah terima';
+    case 'checkin-closed':
+      return 'Waktu serah terima lewat';
+    case 'waiting-other':
+      return `Menunggu ${other} di titik`;
+    case 'inspect':
+      return seller ? `${other} memeriksa barang` : 'Periksa barangnya';
+    case 'handover':
+      return seller ? 'Serahkan barangnya' : 'Menunggu penjual';
+    case 'completed':
+      return 'Transaksi selesai';
+    case 'mismatch':
+      return seller ? 'Pembeli mengajukan klaim' : 'Menunggu jawaban penjual';
+    case 'refunded':
+      return 'Uang dikembalikan';
+    case 'disputed':
+      return 'Ditinjau Jualokal';
+  }
+}
+
+/**
+ * Apakah langkah berikutnya ada di tangan `role` (tiket menampilkan aksi utama untuknya).
+ * Sama dengan tombol di tiket: jadwal (penjual), jawab usulan dan periksa barang (pembeli),
+ * check-in (keduanya), serahkan barang dan jawab klaim (penjual).
+ */
+export function isMyTurn(stage: HandoverStage, role: Role, scheduleStatus: string): boolean {
+  const seller = role === 'seller';
+  switch (stage) {
+    case 'not-scheduled':
+      return seller ? scheduleStatus !== 'proposed' : scheduleStatus === 'proposed';
+    case 'checkin-open':
+      return true;
+    case 'checkin-closed':
+    case 'handover':
+    case 'mismatch':
+      return seller;
+    case 'inspect':
+      return !seller;
+    default:
+      return false;
+  }
+}
+
 /** Label singkat status pesanan untuk daftar Pesanan. `null` = masih berjalan (tampilkan batas waktu). */
 export function finalStatusLabel(status: string): string | null {
   switch (status) {
