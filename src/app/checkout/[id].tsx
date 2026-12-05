@@ -156,18 +156,51 @@ export default function Checkout() {
   }
 
   if (phase.kind === 'paid' && item) {
+    const paidTotal = orderTotal(item.listing.priceIdr);
     return (
-      <Screen actions={<Button label="Lihat pesanan" onPress={() => router.replace('/pesanan')} />}>
+      <Screen
+        actions={
+          <>
+            {/* Order id = id listing: langsung ke tiket, tempat jadwal dan chat diatur. */}
+            <Button
+              label="Buka transaksi"
+              onPress={() => router.replace({ pathname: '/transaksi/[id]', params: { id: listingId } })}
+            />
+            <Button label="Lihat semua pesanan" variant="text" onPress={() => router.replace('/pesanan')} />
+          </>
+        }
+      >
         <ScreenTitle>Pembayaran berhasil</ScreenTitle>
         <Text style={[typography.body, { color: colors.muted }]}>
           {item.listing.title} sudah kamu bayar. Uangnya ditahan Jualokal sampai kalian berdua mengonfirmasi serah
           terima (simulasi).
         </Text>
+
+        <View style={styles.item}>
+          <View style={[styles.thumb, { backgroundColor: colors.photo }]}>
+            <ListingImage thumb={item.listing.thumb} photoKeys={item.listing.photoKeys} />
+          </View>
+          <View style={styles.itemText}>
+            <Text style={[typography.body, { color: colors.ink }]} numberOfLines={2}>
+              {item.listing.title}
+            </Text>
+            <Text style={[typography.caption, { color: colors.muted }]}>dari {item.lapak.publicName}</Text>
+          </View>
+        </View>
+
+        <View style={[styles.summary, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <Row label="Harga barang" value={formatPriceFull(item.listing.priceIdr)} />
+          <Row label="Biaya layanan (2%)" value={formatPriceFull(serviceFee(item.listing.priceIdr))} />
+          <View style={[styles.rule, { backgroundColor: colors.line }]} />
+          <Row label="Total dibayar" value={formatPriceFull(paidTotal)} strong />
+        </View>
+
         <View style={[styles.panel, { backgroundColor: colors.shell }]}>
           <Text style={[typography.caption, { color: colors.onShell }]}>Selesaikan serah terima sebelum</Text>
           <Text style={[typography.monoTagLarge, { color: colors.lime }]}>{formatDeadline(phase.deadlineMs)}</Text>
           <Text style={[typography.caption, { color: colors.onShell }]}>
-            Jadwal dan titik serah terima diatur bersama {item.lapak.publicName} di halaman transaksi.
+            Berikutnya: {item.lapak.publicName} mengusulkan titik dan waktu bertemu. Chat dengannya sudah terbuka di
+            halaman transaksi.
           </Text>
         </View>
       </Screen>

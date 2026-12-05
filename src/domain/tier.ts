@@ -49,6 +49,22 @@ export function nextTierOf(stats: MemberStats) {
   return TIERS[index + 1] ?? null;
 }
 
+/** "beli 3 barang sekaligus, pasang 10 barang" (keuntungan satu tier). */
+export function tierBenefits(t: (typeof TIERS)[number]): string {
+  return `beli ${t.purchaseLimit} barang sekaligus, pasang ${t.slotQuota} barang`;
+}
+
+/** Kalimat syarat yang tersisa menuju tier `t`; dipakai tangga tier di Akun dan tiket selesai. */
+export function tierRemainingCopy(stats: MemberStats, t: (typeof TIERS)[number]): string {
+  const needHandovers = Math.max(0, t.minHandovers - stats.handovers);
+  const needPartners = Math.max(0, t.minPartners - stats.partners);
+  if (needHandovers > 0 && needPartners > 0) {
+    return `Selesaikan ${needHandovers} serah terima lagi, dengan ${needPartners} orang yang belum pernah bertransaksi denganmu.`;
+  }
+  if (needHandovers > 0) return `Selesaikan ${needHandovers} serah terima lagi.`;
+  return `Serah terima dengan ${needPartners} orang yang belum pernah bertransaksi denganmu.`;
+}
+
 export function slotQuota(stats: MemberStats, extraSlots: number): number {
   return tierOf(stats).slotQuota + extraSlots;
 }
