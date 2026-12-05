@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { Keyboard } from 'react-native';
 
 import { Body, Button, Helper, Notice, Screen, ScreenTitle, TextField } from '@/components/ui';
 import { USES_EMULATOR } from '@/lib/firebase';
@@ -25,6 +26,8 @@ export default function LupaSandi() {
     try {
       await sendPasswordReset(email);
       setSentTo(email.trim());
+      // Tutup keyboard supaya pesan terkirim dan petunjuk di bawah field terlihat utuh.
+      Keyboard.dismiss();
     } catch (e) {
       setError(friendlyAuthError(e));
     } finally {
