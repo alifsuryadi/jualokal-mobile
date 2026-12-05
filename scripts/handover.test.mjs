@@ -8,11 +8,13 @@ import {
   checkMismatchNote,
   finalStatusLabel,
   handoverStage,
+  isMyTurn,
   mismatchClaimChange,
   mismatchResponseChange,
   presenceChange,
   presenceVerdict,
   sellerConfirmChange,
+  stageTitle,
 } from '../src/domain/handover.ts';
 
 const MIN = 60_000;
@@ -110,5 +112,34 @@ describe('tahap serah terima', () => {
     assert.equal(handoverStage({ ...base, status: 'completed' }, START), 'completed');
     assert.equal(handoverStage({ ...base, status: 'mismatch_claimed' }, START), 'mismatch');
     assert.equal(handoverStage({ ...base, status: 'disputed' }, START), 'disputed');
+  });
+});
+
+describe('giliran dan judul tahap di daftar', () => {
+  test('jadwal: penjual mengusulkan, pembeli menjawab', () => {
+    assert.equal(isMyTurn('not-scheduled', 'seller', 'none'), true);
+    assert.equal(isMyTurn('not-scheduled', 'buyer', 'none'), false);
+    assert.equal(isMyTurn('not-scheduled', 'seller', 'proposed'), false);
+    assert.equal(isMyTurn('not-scheduled', 'buyer', 'proposed'), true);
+    assert.equal(isMyTurn('not-scheduled', 'seller', 'change_requested'), true);
+  });
+  test('check-in, periksa, serahkan, klaim', () => {
+    assert.equal(isMyTurn('checkin-early', 'buyer', 'accepted'), false);
+    assert.equal(isMyTurn('checkin-open', 'buyer', 'accepted'), true);
+    assert.equal(isMyTurn('checkin-open', 'seller', 'accepted'), true);
+    assert.equal(isMyTurn('waiting-other', 'seller', 'accepted'), false);
+    assert.equal(isMyTurn('checkin-closed', 'seller', 'accepted'), true);
+    assert.equal(isMyTurn('checkin-closed', 'buyer', 'accepted'), false);
+    assert.equal(isMyTurn('inspect', 'buyer', 'accepted'), true);
+    assert.equal(isMyTurn('inspect', 'seller', 'accepted'), false);
+    assert.equal(isMyTurn('handover', 'seller', 'accepted'), true);
+    assert.equal(isMyTurn('mismatch', 'seller', 'accepted'), true);
+    assert.equal(isMyTurn('completed', 'seller', 'accepted'), false);
+  });
+  test('judul mengikuti peran', () => {
+    assert.equal(stageTitle('not-scheduled', 'buyer', 'Uji T.', 'proposed'), 'Penjual mengusulkan jadwal');
+    assert.equal(stageTitle('not-scheduled', 'seller', 'Wulan P.', 'proposed'), 'Menunggu jawaban pembeli');
+    assert.equal(stageTitle('waiting-other', 'buyer', 'Uji T.', 'accepted'), 'Menunggu Uji T. di titik');
+    assert.equal(stageTitle('inspect', 'seller', 'Wulan P.', 'accepted'), 'Wulan P. memeriksa barang');
   });
 });

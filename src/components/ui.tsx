@@ -266,7 +266,10 @@ export const TextField = forwardRef<TextInputInstance, FieldProps>(function Text
   );
 });
 
-/** Notice amber untuk galat/ditahan, atau lime wash untuk info. */
+/**
+ * Notice amber untuk galat/ditahan, atau panel netral (surface + garis tipis) untuk info.
+ * Info sengaja tidak lime: lime hanya untuk yang hidup atau dekat (The Lime Is Live Rule).
+ */
 export function Notice({ children, tone = 'warn' }: { children: ReactNode; tone?: 'warn' | 'info' }) {
   const { colors } = useTheme();
   const warn = tone === 'warn';
@@ -277,8 +280,8 @@ export function Notice({ children, tone = 'warn' }: { children: ReactNode; tone?
       style={[
         styles.notice,
         {
-          backgroundColor: warn ? colors.warnBg : colors.limeSoft,
-          borderColor: warn ? colors.warnLine : colors.limeLine,
+          backgroundColor: warn ? colors.warnBg : colors.surface,
+          borderColor: warn ? colors.warnLine : colors.lineStrong,
         },
       ]}
     >

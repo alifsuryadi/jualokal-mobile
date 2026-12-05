@@ -6,15 +6,26 @@ import { EmptyState } from '@/components/EmptyState';
 import { TabScreen } from '@/components/TabScreen';
 import { Button, Notice } from '@/components/ui';
 import { sellerInitials } from '@/domain/discovery';
+import { formatWibTime } from '@/domain/handover';
+import { formatWibDay, wibDayStart } from '@/domain/schedule';
 import { fetchMyOrders, type Order } from '@/lib/checkout';
+import { fetchLastMessage } from '@/lib/transaction';
 import { spacing, typography, useTheme } from '@/theme';
 
 /**
  * Chat: satu obrolan per transaksi (bukan DM bebas). Daftarnya dari pesanan yang sudah
- * dimuat; tanpa badge belum dibaca dan tanpa notifikasi push di versi ini.
+ * dimuat, dengan pratinjau pesan terakhir; tanpa badge belum dibaca dan tanpa notifikasi push.
  */
 
-type State = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; orders: Order[] };
+type LastMessage = { mine: boolean; text: string; createdAtMs: number };
+type Thread = { order: Order; last: LastMessage | null };
+type State = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; threads: Thread[]; loadedAt: number };
+
+/** "11.30" untuk hari ini, selain itu "Jum, 4 Des" (WIB). */
+function messageTime(ms: number, now: number): string {
+  const day = formatWibDay(wibDayStart(ms), now);
+  return day === 'Hari ini' ? formatWibTime(ms) : day;
+}
 
 export default function ChatScreen() {
   const { colors } = useTheme();
@@ -24,7 +35,16 @@ export default function ChatScreen() {
   const load = useCallback(async () => {
     try {
       const { purchases, sales } = await fetchMyOrders();
-      setState({ kind: 'ready', orders: [...purchases, ...sales].sort((a, b) => b.paidAtMs - a.paidAtMs) });
+      const orders = [...purchases, ...sales];
+      // Satu obrolan gagal dimuat tidak menggagalkan daftar: barisnya tampil tanpa pratinjau.
+      const lasts = await Promise.allSettled(orders.map((order) => fetchLastMessage(order.id)));
+      const threads = orders.map((order, i) => {
+        const result = lasts[i];
+        return { order, last: result.status === 'fulfilled' ? result.value : null };
+      });
+      // Obrolan yang terakhir aktif di atas: pesan terbaru, atau waktu bayar kalau belum ada pesan.
+      const activeAt = (t: Thread) => Math.max(t.last?.createdAtMs ?? 0, t.order.paidAtMs);
+      setState({ kind: 'ready', threads: threads.sort((a, b) => activeAt(b) - activeAt(a)), loadedAt: Date.now() });
     } catch {
       setState({ kind: 'failed' });
     }
@@ -58,7 +78,7 @@ export default function ChatScreen() {
           <Button label="Coba lagi" variant="secondary" onPress={load} />
         </View>
       ) : null}
-      {state.kind === 'ready' && state.orders.length === 0 ? (
+      {state.kind === 'ready' && state.threads.length === 0 ? (
         <EmptyState
           sketch="books-lamp"
           title="Belum ada obrolan"
@@ -67,13 +87,18 @@ export default function ChatScreen() {
         />
       ) : null}
       {state.kind === 'ready'
-        ? state.orders.map((order, index) => {
+        ? state.threads.map(({ order, last }, index) => {
             const other = order.role === 'buyer' ? order.sellerPublicName : order.buyerPublicName;
+            const about = `${order.role === 'buyer' ? 'Kamu membeli' : 'Membeli darimu'}: ${order.title}`;
+            const preview = last ? `${last.mine ? 'Kamu: ' : ''}${last.text}` : null;
+            const time = last && last.createdAtMs > 0 ? messageTime(last.createdAtMs, state.loadedAt) : null;
             return (
               <Pressable
                 key={order.id}
                 accessibilityRole="button"
-                accessibilityLabel={`Obrolan dengan ${other} tentang ${order.title}`}
+                accessibilityLabel={`Obrolan dengan ${other} tentang ${order.title}${
+                  preview ? `. Pesan terakhir${time ? ` ${time}` : ''}: ${preview}` : '. Belum ada pesan'
+                }`}
                 onPress={() => router.push({ pathname: '/obrolan/[id]', params: { id: order.id } })}
                 style={({ pressed }) => [
                   styles.row,
@@ -85,11 +110,17 @@ export default function ChatScreen() {
                   <Text style={[styles.initials, { color: colors.ink }]}>{sellerInitials(other)}</Text>
                 </View>
                 <View style={styles.text}>
-                  <Text style={[typography.navTitle, { color: colors.ink }]} numberOfLines={1}>
-                    {other}
+                  <View style={styles.head}>
+                    <Text style={[typography.navTitle, styles.name, { color: colors.ink }]} numberOfLines={1}>
+                      {other}
+                    </Text>
+                    {time ? <Text style={[typography.micro, { color: colors.muted }]}>{time}</Text> : null}
+                  </View>
+                  <Text style={[typography.body, { color: preview ? colors.ink : colors.muted }]} numberOfLines={1}>
+                    {preview ?? 'Belum ada pesan'}
                   </Text>
                   <Text style={[typography.caption, { color: colors.muted }]} numberOfLines={1}>
-                    {order.role === 'buyer' ? 'Kamu membeli' : 'Membeli darimu'}: {order.title}
+                    {about}
                   </Text>
                 </View>
               </Pressable>
@@ -120,4 +151,6 @@ const styles = StyleSheet.create({
   },
   initials: { fontSize: 16, fontWeight: '600' },
   text: { flex: 1, gap: 2 },
+  head: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.tight },
+  name: { flex: 1 },
 });

@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon';
 import { TabScreen } from '@/components/TabScreen';
 import { Button, Helper, Notice } from '@/components/ui';
 import { sellerInitials } from '@/domain/discovery';
-import { TIERS, type MemberStats } from '@/domain/tier';
+import { tierBenefits, tierRemainingCopy, TIERS, type MemberStats } from '@/domain/tier';
 import { publicName } from '@/lib/member';
 import { useSession } from '@/lib/session';
 import { fetchMyTier, settleMyOrders, type MyTier } from '@/lib/tier';
@@ -114,21 +114,6 @@ export default function AkunScreen() {
   );
 }
 
-function benefits(t: (typeof TIERS)[number]): string {
-  return `beli ${t.purchaseLimit} barang sekaligus, pasang ${t.slotQuota} barang`;
-}
-
-/** Kalimat syarat yang tersisa menuju tier berikutnya. */
-function remainingCopy(stats: MemberStats, t: (typeof TIERS)[number]): string {
-  const needHandovers = Math.max(0, t.minHandovers - stats.handovers);
-  const needPartners = Math.max(0, t.minPartners - stats.partners);
-  if (needHandovers > 0 && needPartners > 0) {
-    return `Selesaikan ${needHandovers} serah terima lagi, dengan ${needPartners} orang yang belum pernah bertransaksi denganmu.`;
-  }
-  if (needHandovers > 0) return `Selesaikan ${needHandovers} serah terima lagi.`;
-  return `Serah terima dengan ${needPartners} orang yang belum pernah bertransaksi denganmu.`;
-}
-
 /** Tier Ladder (prototipe): tiap rung = satu tier; yang saat ini lime wash, berikutnya dengan progres. */
 function TierLadder({ stats }: { stats: MemberStats }) {
   const { colors, scheme } = useTheme();
@@ -181,13 +166,13 @@ function TierLadder({ stats }: { stats: MemberStats }) {
               </View>
               {kind === 'current' ? (
                 <Text style={[typography.caption, { color: colors.ink }]}>
-                  Bisa {benefits(t)}.
+                  Bisa {tierBenefits(t)}.
                 </Text>
               ) : kind === 'done' ? (
                 <Text style={[typography.caption, { color: colors.muted }]}>Sudah terlewati.</Text>
               ) : kind === 'next' ? (
                 <>
-                  <Text style={[typography.caption, { color: colors.muted }]}>{remainingCopy(stats, t)}</Text>
+                  <Text style={[typography.caption, { color: colors.muted }]}>{tierRemainingCopy(stats, t)}</Text>
                   <View
                     accessible
                     accessibilityLabel={`${stats.handovers} dari ${t.minHandovers} serah terima, ${stats.partners} dari ${t.minPartners} orang`}
@@ -195,11 +180,11 @@ function TierLadder({ stats }: { stats: MemberStats }) {
                   >
                     <View style={[styles.progressFill, { width: `${Math.round(progress * 100)}%`, backgroundColor: fill }]} />
                   </View>
-                  <Text style={[typography.caption, { color: colors.muted }]}>Membuka: {benefits(t)}.</Text>
+                  <Text style={[typography.caption, { color: colors.muted }]}>Membuka: {tierBenefits(t)}.</Text>
                 </>
               ) : (
                 <Text style={[typography.caption, { color: colors.muted }]}>
-                  Setelah {t.minHandovers} serah terima dengan {t.minPartners} orang berbeda. Membuka: {benefits(t)}.
+                  Setelah {t.minHandovers} serah terima dengan {t.minPartners} orang berbeda. Membuka: {tierBenefits(t)}.
                 </Text>
               )}
             </View>

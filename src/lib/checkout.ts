@@ -13,6 +13,7 @@ import {
 
 import { auth, db } from './firebase';
 import type { CurrentMember } from './member';
+import { orderProgress, type OrderProgress } from './orderProgress';
 import { HOLD_MS, holdChange, holdRelease, orderDoc } from '@/domain/checkout';
 import { publicNameOf, slotChange } from '@/domain/selling';
 import { purchaseCountChange, tierOf } from '@/domain/tier';
@@ -201,7 +202,7 @@ export type Order = {
   buyerPublicName: string;
   status: string;
   paidAtMs: number;
-};
+} & OrderProgress;
 
 function toOrder(id: string, data: Record<string, unknown>, role: Order['role']): Order {
   return {
@@ -217,6 +218,7 @@ function toOrder(id: string, data: Record<string, unknown>, role: Order['role'])
     buyerPublicName: data.buyer_public_name as string,
     status: data.status as string,
     paidAtMs: (data.paid_at as Timestamp | undefined)?.toMillis() ?? 0,
+    ...orderProgress(data),
   };
 }
 

@@ -13,10 +13,11 @@ import {
   formatWibTime,
   handoverStage,
   mismatchReasonLabel,
+  stageTitle,
   type HandoverStage,
 } from '@/domain/handover';
 import { formatWibDay, formatWindow, wibDayStart } from '@/domain/schedule';
-import { FINAL_ORDER_STATUSES } from '@/domain/tier';
+import { FINAL_ORDER_STATUSES, tierRemainingCopy } from '@/domain/tier';
 import {
   checkIn,
   confirmAsSeller,
@@ -25,7 +26,7 @@ import {
   watchTransaction,
   type Transaction,
 } from '@/lib/transaction';
-import { canReleasePurchase, releaseStuckPurchase, settleMyOrders } from '@/lib/tier';
+import { canReleasePurchase, fetchMyTier, releaseStuckPurchase, settleMyOrders, type MyTier } from '@/lib/tier';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
 /**
@@ -55,6 +56,8 @@ export default function DetailTransaksi() {
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
+  // Tier sesudah transaksi selesai, dibaca SETELAH settle supaya angkanya sudah termasuk yang ini.
+  const [tierAfter, setTierAfter] = useState<MyTier | null>(null);
 
   useEffect(() => {
     const stop = watchTransaction(
@@ -76,7 +79,16 @@ export default function DetailTransaksi() {
   // Pesanan berakhir: hitung ke tier dan batas pembelian milikku (settle profil sendiri, diam-diam).
   const finalStatus = tx !== 'loading' && tx !== 'failed' && tx !== null && isFinalOrder(tx.status) ? tx.status : null;
   useEffect(() => {
-    if (finalStatus) void settleMyOrders().catch(() => 0);
+    if (!finalStatus) return;
+    let active = true;
+    settleMyOrders()
+      .then(() => (finalStatus === 'completed' ? fetchMyTier() : null))
+      .then((tier) => active && setTierAfter(tier))
+      // Settle gagal: jangan tampilkan angka tier yang mungkin belum termasuk transaksi ini.
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, [finalStatus]);
 
   async function run(kind: Exclude<Busy, null>, action: () => Promise<unknown>, failure: string) {
@@ -126,7 +138,7 @@ export default function DetailTransaksi() {
     !final && schedule.pointName && schedule.lat !== null && schedule.lng !== null
       ? { lat: schedule.lat, lng: schedule.lng, name: schedule.pointName }
       : null;
-  const title = stageTitle(stage, seller, other, schedule.status);
+  const title = stageTitle(stage, t.role, other, schedule.status);
   const mePresent = seller ? t.sellerPresent : t.buyerPresent;
   const otherPresent = seller ? t.buyerPresent : t.sellerPresent;
   const opensMs = schedule.startAtMs !== null ? checkinWindow(schedule.startAtMs).opensMs : null;
@@ -346,7 +358,10 @@ export default function DetailTransaksi() {
         <View style={styles.segment}>
           <Text style={[typography.titleSeller, { color: colors.ink }]}>{title}</Text>
           {final ? (
-            <Text style={[typography.caption, { color: colors.muted }]}>{finalCaption(stage, seller, other)}</Text>
+            <>
+              <Text style={[typography.caption, { color: colors.muted }]}>{finalCaption(stage, seller, other)}</Text>
+              {stage === 'completed' && tierAfter ? <TierProgress tier={tierAfter} /> : null}
+            </>
           ) : (
             <>
               <Text style={[typography.monoTagLarge, { color: colors.ink }]}>{formatRemaining(deadline - now)}</Text>
@@ -490,41 +505,29 @@ function isFinalOrder(status: string): boolean {
   return (FINAL_ORDER_STATUSES as readonly string[]).includes(status);
 }
 
-function stageTitle(stage: HandoverStage, seller: boolean, other: string, scheduleStatus: string): string {
-  switch (stage) {
-    case 'not-scheduled':
-      return scheduleStatus === 'proposed'
-        ? seller
-          ? 'Menunggu jawaban pembeli'
-          : 'Penjual mengusulkan jadwal'
-        : scheduleStatus === 'change_requested'
-          ? seller
-            ? 'Pembeli minta jadwal lain'
-            : 'Menunggu jadwal baru'
-          : seller
-            ? 'Atur jadwal serah terima'
-            : 'Menunggu jadwal dari penjual';
-    case 'checkin-early':
-      return 'Jadwal disepakati';
-    case 'checkin-open':
-      return 'Saatnya serah terima';
-    case 'checkin-closed':
-      return 'Waktu serah terima lewat';
-    case 'waiting-other':
-      return `Menunggu ${other} di titik`;
-    case 'inspect':
-      return seller ? `${other} memeriksa barang` : 'Periksa barangnya';
-    case 'handover':
-      return seller ? 'Serahkan barangnya' : 'Menunggu penjual';
-    case 'completed':
-      return 'Transaksi selesai';
-    case 'mismatch':
-      return seller ? 'Pembeli mengajukan klaim' : 'Menunggu jawaban penjual';
-    case 'refunded':
-      return 'Uang dikembalikan';
-    case 'disputed':
-      return 'Ditinjau Jualokal';
-  }
+/**
+ * Momen akhir transaksi selesai: serah terima ini ikut terhitung, dan apa yang tersisa menuju
+ * tier berikutnya. Wash lime = rung tier saat ini, sama dengan tangga tier di Akun.
+ */
+function TierProgress({ tier }: { tier: MyTier }) {
+  const { colors } = useTheme();
+  const { stats, next } = tier;
+  const counted = `${stats.handovers} serah terima selesai, dengan ${stats.partners} orang berbeda.`;
+  const ahead = next ? `Menuju ${next.label}: ${tierRemainingCopy(stats, next)}` : 'Kamu sudah di tier tertinggi.';
+  return (
+    <View
+      accessible
+      accessibilityLabel={`Kamu di tier ${tier.tier.label}. ${counted} ${ahead}`}
+      style={[styles.wash, styles.tier, { backgroundColor: colors.limeSoft, borderColor: colors.limeLine }]}
+    >
+      <Icon name="hand" color={colors.ink} size={20} />
+      <View style={styles.flex}>
+        <Text style={[typography.navTitle, { color: colors.ink }]}>Kamu di tier {tier.tier.label}</Text>
+        <Text style={[typography.caption, { color: colors.ink }]}>{counted}</Text>
+        <Text style={[typography.caption, { color: colors.muted }]}>{ahead}</Text>
+      </View>
+    </View>
+  );
 }
 
 function finalCaption(stage: HandoverStage, seller: boolean, other: string): string {
@@ -646,6 +649,7 @@ const styles = StyleSheet.create({
     padding: spacing.snug,
     marginTop: spacing.hair,
   },
+  tier: { flexDirection: 'row', gap: spacing.snug, alignItems: 'flex-start' },
   presence: { gap: 6, marginTop: spacing.hair, paddingLeft: 2 },
   presenceDot: {
     width: 18,
