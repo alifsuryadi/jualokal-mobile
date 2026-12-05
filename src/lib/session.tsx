@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
@@ -174,6 +175,25 @@ export function useSession(): Session {
   return session;
 }
 
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Kirim tautan untuk membuat kata sandi baru. Project hosted memakai perlindungan enumerasi
+ * email, jadi email yang tidak terdaftar juga "berhasil" tanpa email terkirim. Emulator Auth
+ * tidak punya perlindungan itu dan menjawab `user-not-found`; jawaban itu disamakan supaya
+ * layar tidak pernah membocorkan apakah sebuah email terdaftar.
+ */
+export async function sendPasswordReset(email: string): Promise<void> {
+  const trimmed = email.trim();
+  if (!EMAIL_SHAPE.test(trimmed)) throw Object.assign(new Error('Format email salah.'), { code: 'auth/invalid-email' });
+  auth.languageCode = 'id';
+  try {
+    await sendPasswordResetEmail(auth, trimmed);
+  } catch (error) {
+    if (errorCode(error) !== 'auth/user-not-found') throw error;
+  }
+}
+
 /** Pesan galat yang tenang dan jelas untuk kode Firebase Auth dan `MemberError`. */
 export function friendlyAuthError(error: unknown): string {
   switch (errorCode(error)) {
@@ -182,6 +202,7 @@ export function friendlyAuthError(error: unknown): string {
     case 'auth/user-not-found':
       return 'Email atau kata sandi salah.';
     case 'auth/invalid-email':
+    case 'auth/missing-email':
       return 'Format email belum benar.';
     case 'auth/email-already-in-use':
       return 'Email ini sudah terdaftar. Coba masuk.';

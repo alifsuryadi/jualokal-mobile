@@ -8,7 +8,8 @@ import { friendlyAuthError, useSession } from '@/lib/session';
 import { spacing, typography, useTheme } from '@/theme';
 
 /**
- * Form masuk dan daftar (email + kata sandi), akun yang sama dengan web.
+ * Form masuk dan daftar (email + kata sandi), akun yang sama dengan web. Layar Masuk punya
+ * tautan lupa kata sandi.
  * Masuk dengan Google menyusul setelah ada project Firebase hosted (butuh dev build).
  */
 export function AuthForm({ mode }: { mode: 'masuk' | 'daftar' }) {
@@ -92,6 +93,14 @@ export function AuthForm({ mode }: { mode: 'masuk' | 'daftar' }) {
         onSubmitEditing={() => (isRegister ? confirmRef.current?.focus() : submit())}
         hint={isRegister ? 'Minimal 6 karakter.' : undefined}
       />
+      {isRegister ? null : (
+        <Link
+          href={{ pathname: '/lupa-sandi', params: email.trim() ? { email: email.trim() } : {} }}
+          style={[typography.body, styles.link, styles.forgot, { color: linkColor }]}
+        >
+          Lupa kata sandi?
+        </Link>
+      )}
       {isRegister ? (
         <TextField
           ref={confirmRef}
@@ -126,5 +135,6 @@ export function AuthForm({ mode }: { mode: 'masuk' | 'daftar' }) {
 const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   link: { fontWeight: '600', paddingVertical: 10 },
+  forgot: { alignSelf: 'flex-start', marginTop: -spacing.tight },
   google: { gap: spacing.tight, marginTop: spacing.tight },
 });
