@@ -44,7 +44,7 @@
     "emulators": "./scripts/emulators.sh",
     "test:rules": "firebase emulators:exec --only firestore --project demo-jualokal-rules \"node --test scripts/rules.test.mjs scripts/rules-jual.test.mjs scripts/rules-checkout.test.mjs scripts/rules-chat.test.mjs scripts/rules-handover.test.mjs scripts/rules-tier.test.mjs\"",
     "lint": "expo lint",
-    "test:domain": "node --test scripts/discovery.test.mjs scripts/selling.test.mjs scripts/checkout.test.mjs scripts/chat-schedule.test.mjs scripts/handover.test.mjs scripts/tier.test.mjs",
+    "test:domain": "node --test scripts/discovery.test.mjs scripts/selling.test.mjs scripts/checkout.test.mjs scripts/chat-schedule.test.mjs scripts/handover.test.mjs scripts/tier.test.mjs scripts/place.test.mjs",
     "seed": "node scripts/seed.mjs"
   },
   "private": true

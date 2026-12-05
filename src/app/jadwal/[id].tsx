@@ -1,28 +1,38 @@
-import { Camera, Map as MapLibreMap, type StyleSpecification } from '@maplibre/maplibre-react-native';
+import { Camera, Map as MapLibreMap, type CameraRef, type StyleSpecification } from '@maplibre/maplibre-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/Icon';
 import { MapAttribution } from '@/components/MapAttribution';
 import { MeetingPin } from '@/components/MeetingPointMap';
 import { ActionBar, BackButton, Button, Helper, Notice, TextField } from '@/components/ui';
 import { handoverDeadlineMs } from '@/domain/checkout';
 import { distanceKm, type LatLng } from '@/domain/discovery';
+import { placePointName, placeSubtitle, PLACE_QUERY_MIN, type Place } from '@/domain/place';
 import { formatHour, formatWindow, slotOptions, slotStart } from '@/domain/schedule';
 import { loadBaseStyle, themedStyle } from '@/lib/mapStyle';
+import { searchPlaces } from '@/lib/placeSearch';
 import { fetchLapakArea, proposeSchedule, watchTransaction, type Transaction } from '@/lib/transaction';
-import { radius, spacing, typography, useTheme } from '@/theme';
+import { radius, spacing, touch, typography, useTheme } from '@/theme';
 
 /**
  * Usul jadwal serah terima (penjual): titik umum di peta + nama tempat, lalu hari dan jam
  * (jendela 1 jam, 07.00–22.00 WIB, sebelum batas 3 hari). Peta dibuka di pusat area publik
  * lapak, BUKAN di GPS penjual, supaya rumah penjual tidak terkirim ke pembeli tanpa sengaja.
- * Pusat area itu bukan tempat bertemu, jadi usulan pertama baru bisa dikirim setelah peta digeser.
+ * Pusat area itu bukan tempat bertemu, jadi usulan pertama baru bisa dikirim setelah peta digeser
+ * atau setelah memilih tempat dari pencarian (Photon/OSM, dibatasi di sekitar area lapak).
  */
 
 /** Geseran minimum dari pusat area lapak agar dianggap memilih titik sendiri. */
 const MIN_MOVE_KM = 0.03;
+
+/** Jeda ketikan sebelum mencari, supaya tidak membanjiri layanan geocoder gratis. */
+const SEARCH_DEBOUNCE_MS = 400;
+
+type SearchState =
+  { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; query: string; places: Place[] } | { kind: 'failed' };
 
 export default function AturJadwal() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,6 +44,13 @@ export default function AturJadwal() {
   // true kalau peta dibuka di pusat area lapak (belum ada titik usulan sebelumnya).
   const [fromArea, setFromArea] = useState(false);
   const [center, setCenter] = useState<LatLng | null>(null);
+  // Titik area publik lapak: pusat dan batas pencarian tempat (sama dengan acuan rules).
+  const [area, setArea] = useState<LatLng | null>(null);
+  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState<SearchState>({ kind: 'idle' });
+  // true setelah memilih hasil pencarian: titik itu pilihan sendiri walau dekat pusat area.
+  const [picked, setPicked] = useState(false);
+  const cameraRef = useRef<CameraRef>(null);
   const [base, setBase] = useState<StyleSpecification | null>(null);
   const [pointName, setPointName] = useState('');
   const [day, setDay] = useState<number | null>(null);
@@ -63,9 +80,16 @@ export default function AturJadwal() {
     let active = true;
     const existing =
       tx.schedule.lat !== null && tx.schedule.lng !== null ? { lat: tx.schedule.lat, lng: tx.schedule.lng } : null;
-    (existing ? Promise.resolve(existing) : fetchLapakArea(tx.sellerId))
-      .then((point) => {
+    // Area lapak selalu dibaca (acuan pencarian); kalau gagal, titik usulan lama tetap bisa dipakai.
+    fetchLapakArea(tx.sellerId)
+      .catch((cause) => {
+        if (existing) return null;
+        throw cause;
+      })
+      .then((lapakArea) => {
+        const point = existing ?? lapakArea;
         if (!active || !point) return;
+        setArea(lapakArea);
         setStart(point);
         setCenter(point);
         setFromArea(!existing);
@@ -77,13 +101,44 @@ export default function AturJadwal() {
     };
   }, [tx, start]);
 
+  const trimmedQuery = query.trim();
+  const searching = Boolean(area) && trimmedQuery.length >= PLACE_QUERY_MIN;
+
+  // Cari setelah jeda ketikan; permintaan lama dibatalkan saat kata kunci berubah.
+  useEffect(() => {
+    if (!area || trimmedQuery.length < PLACE_QUERY_MIN) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setSearch({ kind: 'loading' });
+      searchPlaces(trimmedQuery, area, controller.signal)
+        .then((places) => setSearch({ kind: 'done', query: trimmedQuery, places }))
+        .catch(() => {
+          if (!controller.signal.aborted) setSearch({ kind: 'failed' });
+        });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [trimmedQuery, area]);
+
+  function pickPlace(place: Place) {
+    Keyboard.dismiss();
+    setCenter({ lat: place.lat, lng: place.lng });
+    setPicked(true);
+    setPointName(placePointName(place));
+    setQuery('');
+    setSearch({ kind: 'idle' });
+    cameraRef.current?.easeTo({ center: [place.lng, place.lat], zoom: 16, duration: 600 });
+  }
+
   const mapStyle = useMemo(() => (base ? themedStyle(base, colors, scheme === 'dark') : null), [base, colors, scheme]);
   const days = useMemo(() => (tx && now ? slotOptions(now, handoverDeadlineMs(tx.paidAtMs)) : []), [tx, now]);
   const selectedDay = days.find((d) => d.dayStartMs === day) ?? null;
   const startMs = selectedDay && hour !== null ? slotStart(selectedDay.dayStartMs, hour) : null;
   const nameOk = pointName.trim().length >= 3;
   const moved = Boolean(start && center && distanceKm(start, center) >= MIN_MOVE_KM);
-  const needsMove = fromArea && !moved;
+  const needsMove = fromArea && !moved && !picked;
   const ready = Boolean(center && nameOk && startMs && !needsMove);
 
   async function submit() {
@@ -127,9 +182,22 @@ export default function AturJadwal() {
           Usulkan jadwal
         </Text>
         <Helper>
-          Geser peta sampai pin berada di tempat umum yang ramai dan terang, misalnya minimarket, stasiun, atau kantor
-          pos. Jangan di rumah.
+          Pilih tempat umum yang ramai dan terang, misalnya minimarket, stasiun, atau kantor pos. Jangan di rumah.
         </Helper>
+        <View style={styles.searchField}>
+          <TextField
+            label="Cari tempat"
+            value={query}
+            onChangeText={(value) => {
+              setQuery(value);
+              if (value.trim().length < PLACE_QUERY_MIN) setSearch({ kind: 'idle' });
+            }}
+            placeholder="Contoh: Indomaret Rawamangun"
+            autoCorrect={false}
+            returnKeyType="search"
+            editable={Boolean(area)}
+          />
+        </View>
       </View>
 
       <View style={[styles.map, { backgroundColor: colors.mapLand, borderColor: colors.line }]}>
@@ -147,7 +215,7 @@ export default function AturJadwal() {
               setCenter({ lat, lng });
             }}
           >
-            <Camera initialViewState={{ center: [start.lng, start.lat], zoom: 15 }} />
+            <Camera ref={cameraRef} initialViewState={{ center: [start.lng, start.lat], zoom: 15 }} />
           </MapLibreMap>
         ) : (
           <View style={styles.placeholder}>
@@ -163,11 +231,12 @@ export default function AturJadwal() {
             style={[styles.nudge, { backgroundColor: colors.surface, borderColor: colors.line }]}
           >
             <Text style={[typography.micro, { color: colors.ink }]}>
-              Peta masih di area lapakmu. Geser ke tempat bertemu.
+              Cari tempat, atau geser peta ke tempat bertemu.
             </Text>
           </View>
         ) : null}
         <MapAttribution />
+        {searching ? <PlaceResults state={search} onPick={pickPlace} /> : null}
       </View>
 
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
@@ -212,7 +281,7 @@ export default function AturJadwal() {
         <Button label="Kirim usulan jadwal" onPress={submit} disabled={!ready} loading={busy} />
         <Helper center>
           {needsMove
-            ? 'Geser peta ke tempat bertemu dulu.'
+            ? 'Cari tempat atau geser peta dulu.'
             : startMs
               ? formatWindow(startMs)
               : 'Pilih nama tempat, hari, dan jam.'}
@@ -222,8 +291,86 @@ export default function AturJadwal() {
   );
 }
 
+/** Hasil pencarian menutupi peta, jadi tetap terlihat di atas keyboard dan bisa dipilih sekali tap. */
+function PlaceResults({ state, onPick }: { state: SearchState; onPick: (place: Place) => void }) {
+  const { colors } = useTheme();
+  const message =
+    state.kind === 'failed'
+      ? 'Pencarian belum bisa dipakai. Cek koneksi internet, atau geser peta saja.'
+      : state.kind === 'done' && state.places.length === 0
+        ? `Tidak ada "${state.query}" di sekitar lapakmu. Hasil dibatasi sekitar 10 km dari area lapak. Coba nama lain, atau geser peta.`
+        : null;
+  return (
+    <View style={[styles.results, { backgroundColor: colors.surface }]}>
+      {state.kind === 'idle' || state.kind === 'loading' ? (
+        <View style={styles.resultsState}>
+          <ActivityIndicator color={colors.muted} />
+          <Text style={[typography.caption, { color: colors.muted }]}>Mencari tempat…</Text>
+        </View>
+      ) : message ? (
+        <View style={styles.resultsState}>
+          <Text accessibilityLiveRegion="polite" style={[typography.caption, styles.center, { color: colors.muted }]}>
+            {message}
+          </Text>
+        </View>
+      ) : state.kind === 'done' ? (
+        <ScrollView keyboardShouldPersistTaps="handled">
+          {state.places.map((place, i) => {
+            const subtitle = placeSubtitle(place);
+            return (
+              <Pressable
+                key={place.id}
+                accessibilityRole="button"
+                accessibilityLabel={subtitle ? `${place.name}, ${subtitle}` : place.name}
+                accessibilityHint="Pindahkan pin ke tempat ini dan isi nama tempat"
+                onPress={() => onPick(place)}
+                style={({ pressed }) => [
+                  styles.resultRow,
+                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+                  pressed && { backgroundColor: colors.bed },
+                ]}
+              >
+                <Icon name="pin" color={colors.muted} size={18} />
+                <View style={styles.resultText}>
+                  <Text style={[typography.body, { color: colors.ink }]} numberOfLines={1}>
+                    {place.name}
+                  </Text>
+                  {subtitle ? (
+                    <Text style={[typography.caption, { color: colors.muted }]} numberOfLines={1}>
+                      {subtitle}
+                    </Text>
+                  ) : null}
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  searchField: { alignSelf: 'stretch' },
+  results: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  resultsState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.tight,
+    padding: spacing.gutter,
+  },
+  center: { textAlign: 'center' },
+  resultRow: {
+    minHeight: touch.listRow,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.snug,
+    paddingHorizontal: spacing.gutter,
+    paddingVertical: spacing.tight,
+  },
+  resultText: { flex: 1, gap: 2 },
   header: {
     paddingHorizontal: spacing.gutter,
     gap: spacing.tight,
