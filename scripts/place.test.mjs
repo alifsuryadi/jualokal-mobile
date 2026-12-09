@@ -5,6 +5,7 @@ import { describe, test } from 'node:test';
 import {
   parsePhotonPlaces,
   placePointName,
+  flatDistanceKm,
   placeSearchBox,
   placeSubtitle,
   PLACE_RANGE_DEG,
@@ -18,15 +19,16 @@ function feature(props, lng, lat) {
 }
 
 describe('jangkauan dari area lapak', () => {
-  test('kotak pencarian ±0,09° dan di bawah batas rules 0,1°', () => {
-    assert.deepEqual(placeSearchBox(AREA), [106.8, -6.28, 106.98, -6.1]);
-    assert.ok(PLACE_RANGE_DEG < 0.1);
+  test('kotak pencarian sekitar 2 km (±0,01797°)', () => {
+    assert.equal(PLACE_RANGE_DEG, 0.01797);
+    assert.deepEqual(placeSearchBox(AREA), [106.87203, -6.20797, 106.90797, -6.17203]);
   });
 
-  test('titik di dalam jangkauan diterima, di luar ditolak (lat dan lng terpisah)', () => {
-    assert.equal(withinPlaceRange(AREA, { lat: -6.18, lng: 106.97 }), true);
-    assert.equal(withinPlaceRange(AREA, { lat: -6.19, lng: 106.99 }), false);
-    assert.equal(withinPlaceRange(AREA, { lat: -6.29, lng: 106.89 }), false);
+  test('titik dalam 2 km (hitungan datar seperti rules) diterima, di luar ditolak', () => {
+    assert.equal(withinPlaceRange(AREA, { lat: -6.18, lng: 106.9 }), true); // ±1,57 km
+    assert.equal(withinPlaceRange(AREA, { lat: -6.19, lng: 106.908 }), false); // 2,004 km
+    assert.equal(withinPlaceRange(AREA, { lat: -6.177, lng: 106.903 }), false); // diagonal 2,05 km
+    assert.ok(flatDistanceKm(AREA, { lat: -6.19, lng: 106.907 }) < 2);
   });
 });
 

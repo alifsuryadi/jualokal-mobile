@@ -15,7 +15,8 @@ import {
   type DraftErrors,
 } from '@/domain/selling';
 import { preparePhoto, type PreparedPhoto } from '@/lib/photos';
-import { fetchMyLapak, publishListing, SlotError, type MyLapak } from '@/lib/selling';
+import { formatDeadline } from '@/domain/checkout';
+import { fetchMyLapak, publishListing, SlotError, SuspendedError, type MyLapak } from '@/lib/selling';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
 /**
@@ -139,6 +140,10 @@ export default function TambahBarang() {
       setSubmitError(
         error instanceof SlotError
           ? 'Semua slot sudah terpakai. Tarik salah satu barang dulu, atau beli slot tambahan di Lapak saya.'
+          : error instanceof SuspendedError
+          ? error.untilMs !== null
+            ? `Beli dan jual dibekukan sampai ${formatDeadline(error.untilMs)} karena 2 strike keandalan dalam 30 hari.`
+            : 'Ada strike keandalan yang belum tercatat. Buka Akun, lalu coba lagi.'
           : message.startsWith('Foto')
           ? `${message} Coba foto lain.`
           : 'Barang belum bisa dipasang. Pastikan HP terhubung ke server, lalu coba lagi.',

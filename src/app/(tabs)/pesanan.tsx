@@ -7,7 +7,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { ListingImage } from '@/components/ListingImage';
 import { TabScreen } from '@/components/TabScreen';
 import { Button, Notice } from '@/components/ui';
-import { formatDeadline, formatRemaining, handoverDeadlineMs } from '@/domain/checkout';
+import { formatDeadline, formatRemaining } from '@/domain/checkout';
+import { stageDeadlineMs } from '@/domain/ending';
 import { finalStatusLabel, handoverStage, isMyTurn, stageTitle } from '@/domain/handover';
 import { formatWindow } from '@/domain/schedule';
 import { settleMyOrders } from '@/lib/tier';
@@ -112,7 +113,14 @@ function Section({ title, orders, now, empty }: { title: string; orders: Order[]
 
 function OrderRow({ order, now, last }: { order: Order; now: number; last: boolean }) {
   const { colors } = useTheme();
-  const deadline = handoverDeadlineMs(order.paidAtMs);
+  // Batas tahap berjalan: usulan 4 jam, sepakat 24 jam, serah terima 7 hari setelah bayar.
+  const deadline = stageDeadlineMs({ paidAtMs: order.paidAtMs, scheduleStatus: order.schedule.status });
+  const deadlineLabel =
+    order.schedule.status === 'accepted'
+      ? 'Serah terima sebelum'
+      : order.schedule.status === 'none' || order.schedule.status === 'change_requested'
+        ? 'Usulan jadwal sebelum'
+        : 'Sepakati waktu sebelum';
   const remaining = deadline - now;
   const late = remaining <= 0;
   const buyer = order.role === 'buyer';
@@ -135,7 +143,14 @@ function OrderRow({ order, now, last }: { order: Order; now: number; last: boole
   );
   // Tahap hanya untuk pesanan berjalan; yang sudah berakhir cukup label akhirnya.
   const stageLine = finalLabel ? null : stageTitle(stage, order.role, other, schedule.status);
-  const myTurn = !finalLabel && isMyTurn(stage, order.role, schedule.status);
+  const myTurn =
+    !finalLabel &&
+    !late &&
+    isMyTurn(stage, order.role, schedule.status, {
+      buyerPresent: order.buyerPresent,
+      sellerPresent: order.sellerPresent,
+      reschedulePending: order.reschedule?.status === 'pending',
+    });
   const meeting =
     !finalLabel && schedule.status === 'accepted' && schedule.startAtMs !== null
       ? `${formatWindow(schedule.startAtMs)}${schedule.pointName ? ` di ${schedule.pointName}` : ''}`
@@ -149,7 +164,7 @@ function OrderRow({ order, now, last }: { order: Order; now: number; last: boole
       accessibilityLabel={`${order.title}, ${formatPriceFull(buyer ? order.totalIdr : order.priceIdr)}, ${
         buyer ? `dari ${order.sellerPublicName}` : `untuk ${order.buyerPublicName}`
       }, ${stageLine ? `${stageLine}${myTurn ? ', giliranmu' : ''}, ` : ''}${meeting ? `${meeting}, ` : ''}${
-        finalLabel ?? `serah terima sebelum ${formatDeadline(deadline)}`
+        finalLabel ?? `${deadlineLabel.toLowerCase()} ${formatDeadline(deadline)}`
       }`}
       style={({ pressed }) => [
         styles.row,
@@ -190,7 +205,7 @@ function OrderRow({ order, now, last }: { order: Order; now: number; last: boole
           // Batas waktu = forest (uang dan waktu); lewat batas = amber.
           <View style={[styles.deadline, { backgroundColor: late ? colors.warnBg : colors.shell }]}>
             <Text style={[typography.micro, { color: late ? colors.warnInk : colors.onShell }]}>
-              Serah terima sebelum {formatDeadline(deadline)}
+              {deadlineLabel} {formatDeadline(deadline)}
             </Text>
             <Text style={[typography.monoTag, { color: late ? colors.warnInk : colors.lime }]}>
               {formatRemaining(remaining)}
