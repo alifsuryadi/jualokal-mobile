@@ -66,6 +66,10 @@ export default function Checkout() {
           unavailable: { title: 'Barang ini sudah tidak tersedia', body: 'Mungkin sudah ditarik penjualnya.' },
           'own-listing': { title: 'Ini barangmu sendiri', body: 'Barang milikmu tidak bisa kamu beli.' },
           expired: { title: 'Waktu checkout habis', body: 'Tahan lagi untuk melanjutkan.' },
+          suspended: {
+            title: 'Belum bisa membeli',
+            body: `${error.message} Buka Akun untuk melihat status strike keandalanmu.`,
+          },
           limit: {
             title: 'Batas pembelian aktif tercapai',
             body: `${error.message} Selesaikan serah terima pesanan yang sedang berjalan dulu. Batasnya naik bersama tier; lihat progresnya di Akun.`,
@@ -115,6 +119,8 @@ export default function Checkout() {
       if (error instanceof CheckoutError && error.reason === 'expired') {
         holding.current = false;
         setPhase({ kind: 'expired' });
+      } else if (error instanceof CheckoutError && error.reason === 'suspended') {
+        setPayError(error.message);
       } else if (error instanceof CheckoutError && error.reason === 'limit') {
         // Pembelian lain selesai dibayar selama hold ini berjalan (mis. dari HP lain).
         setPayError(`${error.message} Selesaikan serah terima pesanan yang sedang berjalan dulu.`);

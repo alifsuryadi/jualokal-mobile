@@ -292,22 +292,22 @@ describe('lepas pesanan macet', () => {
     return batch.commit();
   };
 
-  test('sebelum batas 3 hari ditolak', async () => {
-    await seedStuck(2);
+  test('sebelum batas 7 hari ditolak', async () => {
+    await seedStuck(6);
     await assertFails(release());
   });
-  test('setelah batas 3 hari boleh, sekali saja', async () => {
-    await seedStuck(4);
+  test('setelah batas 7 hari boleh, sekali saja', async () => {
+    await seedStuck(8);
     await assertSucceeds(release());
     await assertFails(release());
   });
   test('penjual tidak bisa melepas', async () => {
-    await seedStuck(4);
+    await seedStuck(8);
     await seedAdmin((s) => setDoc(doc(s, 'member_profiles', 'rani'), profile('rani', { active_purchase_count: 1 })));
     await assertFails(release('rani'));
   });
   test('setelah dilepas lalu selesai: serah terima dihitung, pembelian aktif tidak dikurangi lagi', async () => {
-    await seedStuck(4);
+    await seedStuck(8);
     await assertSucceeds(release());
     await seedAdmin((s) => updateDoc(doc(s, 'orders', 'O1'), { status: 'completed' }));
     const after = { activePurchaseCount: 0, successfulHandoverCount: 0, partnerIds: [] };

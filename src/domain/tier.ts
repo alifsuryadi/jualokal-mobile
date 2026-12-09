@@ -31,8 +31,8 @@ export const TIERS: readonly {
 export const EXTRA_SLOT_PRICE_IDR = 5000;
 export const MAX_EXTRA_SLOTS = 5;
 
-/** Status pesanan yang sudah berakhir dan boleh di-settle. */
-export const FINAL_ORDER_STATUSES = ['completed', 'refunded', 'disputed'] as const;
+/** Status pesanan yang sudah berakhir dan boleh di-settle (tiga terakhir: src/domain/ending.ts). */
+export const FINAL_ORDER_STATUSES = ['completed', 'refunded', 'disputed', 'cancelled', 'no_show', 'expired'] as const;
 
 export type MemberStats = { handovers: number; partners: number };
 

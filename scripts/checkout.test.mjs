@@ -56,8 +56,8 @@ describe('format', () => {
     assert.equal(formatCountdown(1_000), '00:01');
     assert.equal(formatCountdown(-5_000), '00:00');
   });
-  test('formatRemaining dan batas 3 hari', () => {
-    assert.equal(handoverDeadlineMs(0), 3 * 24 * 3_600_000);
+  test('formatRemaining dan batas selesai 7 hari', () => {
+    assert.equal(handoverDeadlineMs(0), 7 * 24 * 3_600_000);
     assert.equal(formatRemaining(2 * 86_400_000 + 5 * 3_600_000), '2 hari 5 jam');
     assert.equal(formatRemaining(3 * 3_600_000 + 12 * 60_000), '3 jam 12 menit');
     assert.equal(formatRemaining(30 * 60_000), '30 menit');

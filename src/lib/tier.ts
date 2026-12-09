@@ -6,12 +6,13 @@ import {
   query,
   runTransaction,
   serverTimestamp,
-  type Timestamp,
+  Timestamp,
   where,
 } from 'firebase/firestore';
 
 import { auth, db } from './firebase';
 import { handoverDeadlineMs } from '@/domain/checkout';
+import { strikeSettlementFields, strikeStatus, type StrikeStatus, type TimeLike } from '@/domain/ending';
 import {
   extraSlotChange,
   FINAL_ORDER_STATUSES,
@@ -56,7 +57,28 @@ type ProfileData = {
   successful_handover_count?: number;
   partner_ids?: string[];
   active_purchase_count?: number;
+  strike_pending?: number;
+  strike_count?: number;
+  last_strike_at?: Timestamp | null;
+  suspended_until?: Timestamp | null;
 };
+
+/** Status strike dari profil (field lama tanpa strike = bersih). */
+export function strikeOf(data: ProfileData | undefined, nowMs: number): StrikeStatus {
+  return strikeStatus(
+    {
+      strikePending: data?.strike_pending ?? 0,
+      lastStrikeAtMs: data?.last_strike_at?.toMillis() ?? null,
+      suspendedUntilMs: data?.suspended_until?.toMillis() ?? null,
+    },
+    nowMs,
+  );
+}
+
+/** Batas beli efektif: kembali ke tier terbawah selama strike aktif (sama dengan rules). */
+export function effectivePurchaseLimit(stats: MemberStats, strike: StrikeStatus): number {
+  return strike.active ? tierOf({ handovers: 0, partners: 0 }).purchaseLimit : purchaseLimit(stats);
+}
 
 export function statsOf(data: ProfileData | undefined): MemberStats {
   return { handovers: data?.successful_handover_count ?? 0, partners: data?.partner_ids?.length ?? 0 };
@@ -68,6 +90,7 @@ export type MyTier = {
   next: ReturnType<typeof nextTierOf>;
   activePurchaseCount: number;
   purchaseLimit: number;
+  strike: StrikeStatus;
   /** `null` kalau belum membuka lapak. */
   lapak: { activeListingCount: number; extraSlots: number; slotQuota: number } | null;
 };
@@ -83,12 +106,14 @@ export function fetchMyTier(): Promise<MyTier> {
       const data = profile.data() as ProfileData | undefined;
       const stats = statsOf(data);
       const extraSlots = (lapak.data()?.extra_slots as number | undefined) ?? 0;
+      const strike = strikeOf(data, Date.now());
       return {
         stats,
         tier: tierOf(stats),
         next: nextTierOf(stats),
         activePurchaseCount: data?.active_purchase_count ?? 0,
-        purchaseLimit: purchaseLimit(stats),
+        purchaseLimit: effectivePurchaseLimit(stats, strike),
+        strike,
         lapak: lapak.exists()
           ? {
               activeListingCount: (lapak.data().active_listing_count as number | undefined) ?? 0,
@@ -109,6 +134,8 @@ type OrderData = {
   settled_buyer?: boolean;
   settled_seller?: boolean;
   released_buyer?: boolean;
+  strike_party?: 'buyer' | 'seller' | null;
+  ended_at?: Timestamp;
 };
 
 const isFinal = (status: string) => (FINAL_ORDER_STATUSES as readonly string[]).includes(status);
@@ -130,9 +157,14 @@ export async function settleMyOrders(): Promise<number> {
     ...bought.docs
       .filter((d) => isFinal(d.data().status) && d.data().settled_buyer !== true)
       .map((d) => ({ id: d.id, role: 'buyer' as const })),
-    // Penjual hanya perlu settle pesanan yang selesai (refund/ditinjau tidak mengubah angkanya).
+    // Penjual hanya perlu settle pesanan yang selesai, atau yang memberinya strike
+    // (refund/ditinjau/batal tanpa strike tidak mengubah angkanya).
     ...sold.docs
-      .filter((d) => d.data().status === 'completed' && d.data().settled_seller !== true)
+      .filter(
+        (d) =>
+          (d.data().status === 'completed' || (isFinal(d.data().status) && d.data().strike_party === 'seller')) &&
+          d.data().settled_seller !== true,
+      )
       .map((d) => ({ id: d.id, role: 'seller' as const })),
   ];
   for (const item of pending) await settleOrder(item.id, item.role);
@@ -165,7 +197,30 @@ async function settleOrder(orderId: string, role: 'buyer' | 'seller'): Promise<v
         },
         serverTimestamp(),
       );
-      tx.update(profileRef, change);
+      // Strike pesanan ini milikku: diproses sekarang (waktu strike = saat pesanan berakhir).
+      const strike =
+        o.strike_party === role && o.ended_at
+          ? strikeSettlementFields(
+              {
+                strikePending: p?.strike_pending ?? 0,
+                strikeCount: p?.strike_count ?? 0,
+                lastStrikeAt: p?.last_strike_at ?? null,
+                suspendedUntil: p?.suspended_until ?? null,
+              },
+              o.ended_at,
+            )
+          : null;
+      tx.update(
+        profileRef,
+        strike
+          ? {
+              ...change,
+              ...strike,
+              last_strike_at: toTimestamp(strike.last_strike_at),
+              suspended_until: strike.suspended_until ? toTimestamp(strike.suspended_until) : null,
+            }
+          : change,
+      );
       tx.update(orderRef, settledMark(role));
       // Trust Summary di lapak ikut angka profil terbaru (rules membaca profil sesudah batch).
       if (lapak.exists() && o.status === 'completed') {
@@ -179,6 +234,10 @@ async function settleOrder(orderId: string, role: 'buyer' | 'seller'): Promise<v
       }
     }),
   );
+}
+
+function toTimestamp(t: TimeLike): Timestamp {
+  return new Timestamp(t.seconds, t.nanoseconds);
 }
 
 /** Pesanan pembelian yang macet lewat batas 3 hari dan masih dihitung sebagai pembelian aktif. */
