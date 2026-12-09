@@ -1,10 +1,11 @@
 /**
  * Serah terima langsung (CONTEXT.md › In-Person Handover), versi Spark tanpa server:
  *
- * 1. Cek kehadiran: masing-masing pihak menyatakan sudah dalam 100 m dari titik serah terima,
- *    mulai 15 menit sebelum jendela sampai 15 menit setelah jendela berakhir. Yang disimpan
- *    hanya hasil, waktu, jarak (dibulatkan) dan akurasi GPS, bukan koordinat. Jaraknya
- *    dinyatakan oleh HP sendiri; rules tidak bisa membuktikannya (bukan bukti bertemu).
+ * 1. Cek kehadiran: masing-masing pihak menyatakan sudah dalam 10 m dari titik serah terima
+ *    dengan akurasi GPS paling buruk 25 m, hanya selama jendela 30 menit yang disepakati
+ *    (sama dengan website). Yang disimpan hanya hasil, waktu, jarak (dibulatkan) dan akurasi
+ *    GPS, bukan koordinat. Jaraknya dinyatakan oleh HP sendiri; rules tidak bisa
+ *    membuktikannya (bukan bukti bertemu).
  * 2. Pembeli memeriksa barang terhadap Purchase Snapshot, lalu menerima, atau mengajukan
  *    klaim barang tidak sesuai (penjual tetap memegang barang).
  * 3. Penjual menyatakan barang sudah diserahkan setelah pembeli menerima: transaksi selesai
@@ -12,16 +13,15 @@
  * 4. Klaim tidak sesuai dijawab penjual: diakui (uang dikembalikan, simulasi) atau dibantah
  *    (uang tetap ditahan untuk ditinjau Jualokal).
  *
- * Belum ada: no-show, strike, jalur barang palsu, foto bukti, dan pasang ulang barang setelah
- * refund. Builder di sini dipakai app dan tes rules supaya bentuk dokumennya sama.
+ * Batal, tidak datang, kedaluwarsa, dan strike: src/domain/ending.ts. Belum ada: jalur barang
+ * palsu, foto bukti, dan pasang ulang barang setelah refund. Builder di sini dipakai app dan tes rules supaya bentuk dokumennya sama.
  */
 
-export const PRESENCE_RADIUS_M = 100;
-/** Akurasi GPS terburuk yang masih diterima. Di atas ini, posisi terlalu kabur untuk 100 m. */
-export const MAX_ACCURACY_M = 100;
-export const CHECKIN_EARLY_MS = 15 * 60_000;
-export const CHECKIN_GRACE_MS = 15 * 60_000;
-export const WINDOW_MS = 60 * 60_000;
+export const PRESENCE_RADIUS_M = 10;
+/** Akurasi GPS terburuk yang masih diterima (sama dengan website). */
+export const MAX_ACCURACY_M = 25;
+/** Cek kehadiran hanya di dalam jendela 30 menit (tanpa lebih awal atau tambahan waktu). */
+export const WINDOW_MS = 30 * 60_000;
 
 export type Role = 'buyer' | 'seller';
 
@@ -30,8 +30,8 @@ export function checkinWindow(startMs: number): {
   closesMs: number;
 } {
   return {
-    opensMs: startMs - CHECKIN_EARLY_MS,
-    closesMs: startMs + WINDOW_MS + CHECKIN_GRACE_MS,
+    opensMs: startMs,
+    closesMs: startMs + WINDOW_MS,
   };
 }
 
@@ -51,7 +51,7 @@ export type PresenceVerdict =
       accuracyM: number;
     };
 
-/** Jarak dan akurasi dibulatkan ke meter terdekat; keduanya harus ≤ 100 m. */
+/** Jarak dan akurasi dibulatkan ke meter terdekat; jarak ≤ 10 m dan akurasi ≤ 25 m. */
 export function presenceVerdict(distanceMeters: number, accuracyMeters: number | null): PresenceVerdict {
   const distanceM = Math.round(distanceMeters);
   const accuracyM = Math.round(accuracyMeters ?? MAX_ACCURACY_M + 1);
@@ -66,23 +66,6 @@ export function presenceChange(role: Role, verdict: { distanceM: number; accurac
     [`presence_${role}_distance_m`]: verdict.distanceM,
     [`presence_${role}_accuracy_m`]: verdict.accuracyM,
   };
-}
-
-export const PRESENCE_FIELDS = [
-  'presence_buyer_at',
-  'presence_buyer_distance_m',
-  'presence_buyer_accuracy_m',
-  'presence_seller_at',
-  'presence_seller_distance_m',
-  'presence_seller_accuracy_m',
-] as const;
-
-/**
- * Hapus catatan kehadiran saat penjual mengusulkan jadwal baru setelah jendela lewat.
- * `remove` = sentinel hapus field dari SDK (`deleteField()`); field yang tidak ada diabaikan.
- */
-export function presenceClear(remove: unknown) {
-  return Object.fromEntries(PRESENCE_FIELDS.map((key) => [key, remove]));
 }
 
 export function buyerConfirmChange(now: unknown) {
@@ -165,7 +148,10 @@ export type HandoverStage =
   | 'completed'
   | 'mismatch'
   | 'refunded'
-  | 'disputed';
+  | 'disputed'
+  | 'ended'; // batal, tidak datang, atau kedaluwarsa (src/domain/ending.ts)
+
+const ENDED_STATUSES = ['cancelled', 'no_show', 'expired'];
 
 export function handoverStage(
   input: {
@@ -183,12 +169,13 @@ export function handoverStage(
   if (input.status === 'mismatch_claimed') return 'mismatch';
   if (input.status === 'refunded') return 'refunded';
   if (input.status === 'disputed') return 'disputed';
+  if (ENDED_STATUSES.includes(input.status)) return 'ended';
   if (input.scheduleStatus !== 'accepted' || input.startAtMs === null) return 'not-scheduled';
   if (input.buyerConfirmed) return 'handover';
   if (input.buyerPresent && input.sellerPresent) return 'inspect';
   const mePresent = input.role === 'buyer' ? input.buyerPresent : input.sellerPresent;
   const phase = checkinPhase(nowMs, input.startAtMs);
-  // Jendela lewat sebelum keduanya hadir: siapa pun yang sudah hadir, perlu jadwal baru.
+  // Jendela lewat sebelum keduanya hadir: yang hadir bisa melapor, atau pesanan berakhir di batas.
   if (phase === 'closed') return 'checkin-closed';
   if (mePresent) return 'waiting-other';
   return phase === 'early' ? 'checkin-early' : 'checkin-open';
@@ -199,17 +186,15 @@ export function stageTitle(stage: HandoverStage, role: Role, other: string, sche
   const seller = role === 'seller';
   switch (stage) {
     case 'not-scheduled':
-      return scheduleStatus === 'proposed'
-        ? seller
-          ? 'Menunggu jawaban pembeli'
-          : 'Penjual mengusulkan jadwal'
-        : scheduleStatus === 'change_requested'
-          ? seller
-            ? 'Pembeli minta jadwal lain'
-            : 'Menunggu jadwal baru'
-          : seller
-            ? 'Atur jadwal serah terima'
-            : 'Menunggu jadwal dari penjual';
+      switch (scheduleStatus) {
+        case 'proposed':
+        case 'adjustment_declined':
+          return seller ? 'Menunggu pembeli memilih waktu' : 'Pilih waktu serah terima';
+        case 'adjustment_requested':
+          return seller ? 'Pembeli minta waktu lain' : 'Menunggu jawaban penjual';
+        default:
+          return seller ? 'Usulkan jadwal serah terima' : 'Menunggu usulan dari penjual';
+      }
     case 'checkin-early':
       return 'Jadwal disepakati';
     case 'checkin-open':
@@ -230,22 +215,40 @@ export function stageTitle(stage: HandoverStage, role: Role, other: string, sche
       return 'Uang dikembalikan';
     case 'disputed':
       return 'Ditinjau Jualokal';
+    case 'ended':
+      return 'Pesanan berakhir';
   }
 }
 
 /**
  * Apakah langkah berikutnya ada di tangan `role` (tiket menampilkan aksi utama untuknya).
- * Sama dengan tombol di tiket: jadwal (penjual), jawab usulan dan periksa barang (pembeli),
- * check-in (keduanya), serahkan barang dan jawab klaim (penjual).
+ * Sama dengan tombol di tiket: usul jadwal dan jawab permintaan waktu lain atau jadwal ulang
+ * (penjual), pilih waktu dan periksa barang (pembeli), check-in (keduanya), serahkan barang
+ * dan jawab klaim (penjual). Setelah cek kehadiran ditutup: yang hadir sendirian melapor.
  */
-export function isMyTurn(stage: HandoverStage, role: Role, scheduleStatus: string): boolean {
+export function isMyTurn(
+  stage: HandoverStage,
+  role: Role,
+  scheduleStatus: string,
+  ctx: { buyerPresent: boolean; sellerPresent: boolean; reschedulePending?: boolean } = {
+    buyerPresent: false,
+    sellerPresent: false,
+  },
+): boolean {
   const seller = role === 'seller';
+  const mePresent = seller ? ctx.sellerPresent : ctx.buyerPresent;
+  const otherPresent = seller ? ctx.buyerPresent : ctx.sellerPresent;
   switch (stage) {
     case 'not-scheduled':
-      return seller ? scheduleStatus !== 'proposed' : scheduleStatus === 'proposed';
+      return seller
+        ? scheduleStatus === 'none' || scheduleStatus === 'change_requested' || scheduleStatus === 'adjustment_requested'
+        : scheduleStatus === 'proposed' || scheduleStatus === 'adjustment_declined';
+    case 'checkin-early':
+      return seller && ctx.reschedulePending === true;
     case 'checkin-open':
       return true;
     case 'checkin-closed':
+      return mePresent && !otherPresent;
     case 'handover':
     case 'mismatch':
       return seller;
@@ -267,6 +270,12 @@ export function finalStatusLabel(status: string): string | null {
       return 'Uang dikembalikan (simulasi)';
     case 'disputed':
       return 'Ditinjau Jualokal';
+    case 'cancelled':
+      return 'Dibatalkan';
+    case 'no_show':
+      return 'Serah terima tidak terjadi';
+    case 'expired':
+      return 'Kedaluwarsa';
     default:
       return null;
   }

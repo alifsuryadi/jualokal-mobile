@@ -83,9 +83,13 @@ export default function Obrolan() {
   const finalLabel = tx ? finalStatusLabel(tx.status) : null;
   const scheduleLine = finalLabel
     ? `Transaksi: ${finalLabel.charAt(0).toLowerCase()}${finalLabel.slice(1)}.`
-    : tx && tx.schedule.startAtMs && tx.schedule.pointName
-      ? `${tx.schedule.status === 'accepted' ? 'Jadwal disepakati' : 'Jadwal diusulkan'}: ${tx.schedule.pointName}, ${formatWindow(tx.schedule.startAtMs)}`
-      : 'Jadwal serah terima belum diatur. Penjual mengusulkan titik dan waktu dari halaman transaksi.';
+    : tx && tx.schedule.status === 'accepted' && tx.schedule.startAtMs && tx.schedule.pointName
+      ? `Jadwal disepakati: ${tx.schedule.pointName}, ${formatWindow(tx.schedule.startAtMs)}`
+      : tx && tx.schedule.pointName && tx.schedule.windowsMs.length > 0
+        ? `Jadwal diusulkan: ${tx.schedule.pointName}, ${tx.schedule.windowsMs.length} pilihan waktu. ${
+            tx.role === 'buyer' ? 'Pilih dari halaman transaksi.' : `Menunggu ${other} memilih.`
+          }`
+        : 'Jadwal serah terima belum diatur. Penjual mengusulkan titik dan waktu dari halaman transaksi.';
 
   return (
     <KeyboardAvoidingView

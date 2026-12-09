@@ -1,25 +1,36 @@
 import { Camera, Map as MapLibreMap, type CameraRef, type StyleSpecification } from '@maplibre/maplibre-react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { MapAttribution } from '@/components/MapAttribution';
 import { MeetingPin } from '@/components/MeetingPointMap';
+import { CheckRow, SlotPicker } from '@/components/SlotPicker';
 import { ActionBar, BackButton, Button, Helper, Notice, TextField } from '@/components/ui';
-import { handoverDeadlineMs } from '@/domain/checkout';
+import { formatDeadline } from '@/domain/checkout';
 import { distanceKm, type LatLng } from '@/domain/discovery';
-import { placePointName, placeSubtitle, PLACE_QUERY_MIN, type Place } from '@/domain/place';
-import { formatHour, formatWindow, slotOptions, slotStart } from '@/domain/schedule';
+import { placePointName, placeSubtitle, PLACE_QUERY_MIN, withinPlaceRange, type Place } from '@/domain/place';
+import {
+  checkProposalWindows,
+  formatWindow,
+  MAX_WINDOWS,
+  MIN_WINDOWS,
+  needsWellLitPoint,
+  proposalDeadlineMs,
+  slotOptions,
+} from '@/domain/schedule';
 import { loadBaseStyle, themedStyle } from '@/lib/mapStyle';
 import { searchPlaces } from '@/lib/placeSearch';
 import { fetchLapakArea, proposeSchedule, watchTransaction, type Transaction } from '@/lib/transaction';
 import { radius, spacing, touch, typography, useTheme } from '@/theme';
 
 /**
- * Usul jadwal serah terima (penjual): titik umum di peta + nama tempat, lalu hari dan jam
- * (jendela 1 jam, 07.00–22.00 WIB, sebelum batas 3 hari). Peta dibuka di pusat area publik
+ * Usul jadwal serah terima (penjual, sekali): titik umum dalam 2 km dari area lapak + nama
+ * tempat, lalu 2–6 jendela 30 menit (07.00–22.00 WIB, selesai dalam 7 hari setelah bayar),
+ * paling lambat 4 jam setelah pembayaran. Jendela mulai 18.00 butuh konfirmasi titik terang.
+ * Pembeli memilih salah satu (src/domain/schedule.ts). Peta dibuka di pusat area publik
  * lapak, BUKAN di GPS penjual, supaya rumah penjual tidak terkirim ke pembeli tanpa sengaja.
  * Pusat area itu bukan tempat bertemu, jadi usulan pertama baru bisa dikirim setelah peta digeser
  * atau setelah memilih tempat dari pencarian (Photon/OSM, dibatasi di sekitar area lapak).
@@ -53,8 +64,8 @@ export default function AturJadwal() {
   const cameraRef = useRef<CameraRef>(null);
   const [base, setBase] = useState<StyleSpecification | null>(null);
   const [pointName, setPointName] = useState('');
-  const [day, setDay] = useState<number | null>(null);
-  const [hour, setHour] = useState<number | null>(null);
+  const [windows, setWindows] = useState<number[]>([]);
+  const [wellLit, setWellLit] = useState(false);
   const [now, setNow] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +82,12 @@ export default function AturJadwal() {
     loadBaseStyle()
       .then(setBase)
       .catch(() => setError('Peta belum bisa dimuat. Cek koneksi internet.'));
-    return stop;
+    // Batas usulan dan waktu yang sudah lewat ikut diperbarui selama layar terbuka.
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => {
+      stop();
+      clearInterval(timer);
+    };
   }, [orderId]);
 
   // Titik awal peta: titik yang sudah diusulkan, atau pusat area publik lapak.
@@ -133,46 +149,67 @@ export default function AturJadwal() {
   }
 
   const mapStyle = useMemo(() => (base ? themedStyle(base, colors, scheme === 'dark') : null), [base, colors, scheme]);
-  const days = useMemo(() => (tx && now ? slotOptions(now, handoverDeadlineMs(tx.paidAtMs)) : []), [tx, now]);
-  const selectedDay = days.find((d) => d.dayStartMs === day) ?? null;
-  const startMs = selectedDay && hour !== null ? slotStart(selectedDay.dayStartMs, hour) : null;
+  const days = useMemo(() => (tx && now ? slotOptions(now, tx.paidAtMs) : []), [tx, now]);
+  // Waktu yang sudah lewat selama layar terbuka gugur dari pilihan.
+  const chosen = windows.filter((w) => w > now);
   const nameOk = pointName.trim().length >= 3;
   const moved = Boolean(start && center && distanceKm(start, center) >= MIN_MOVE_KM);
   const needsMove = fromArea && !moved && !picked;
-  const ready = Boolean(center && nameOk && startMs && !needsMove);
+  const tooFar = Boolean(area && center && !needsMove && !withinPlaceRange(area, center));
+  const evening = chosen.some(needsWellLitPoint);
+  const deadline = tx ? proposalDeadlineMs(tx.paidAtMs) : 0;
+  const alreadyProposed = Boolean(tx && !['none', 'change_requested'].includes(tx.schedule.status));
+  const closed = Boolean(tx && now && (alreadyProposed || now > deadline || tx.status !== 'paid'));
+  const ready = Boolean(
+    center && nameOk && !needsMove && !tooFar && !closed && chosen.length >= MIN_WINDOWS && (!evening || wellLit),
+  );
 
-  async function submit() {
-    if (!center || !startMs || !nameOk || needsMove || busy) return;
-    setBusy(true);
+  function toggle(startMs: number) {
     setError(null);
-    try {
-      await proposeSchedule(orderId, { pointName, lat: center.lat, lng: center.lng, startMs });
-      router.back();
-    } catch {
-      setError('Jadwal belum terkirim. Pastikan titik dekat lapakmu dan waktunya masih berlaku, lalu coba lagi.');
-      setBusy(false);
-    }
+    setWindows((list) =>
+      list.includes(startMs)
+        ? list.filter((w) => w !== startMs)
+        : list.length >= MAX_WINDOWS
+          ? list
+          : [...list, startMs].sort((a, b) => a - b),
+    );
   }
 
-  const selectedBg = colors.selected;
-  const selectedText = colors.onSelected;
-  const chip = (key: string | number, label: string, selected: boolean, onPress: () => void) => (
-    <Pressable
-      key={key}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={[
-        styles.chip,
+  function submit() {
+    if (!tx || !center || !ready || busy) return;
+    const check = checkProposalWindows(chosen, Date.now(), tx.paidAtMs, wellLit);
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
+    Alert.alert(
+      'Kirim usulan jadwal?',
+      `Usulan hanya bisa dikirim sekali. ${tx.buyerPublicName} memilih salah satu dari ${check.windows.length} waktu ini di ${pointName.trim()}, atau meminta satu waktu lain.`,
+      [
+        { text: 'Periksa lagi', style: 'cancel' },
         {
-          backgroundColor: selected ? selectedBg : colors.surface,
-          borderColor: selected ? colors.selectedLine : colors.lineStrong,
+          text: 'Kirim usulan',
+          onPress: async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              await proposeSchedule(orderId, {
+                pointName,
+                lat: center.lat,
+                lng: center.lng,
+                wellLit: evening && wellLit,
+                windowsMs: check.windows,
+              });
+              router.back();
+            } catch {
+              setError('Usulan belum terkirim. Pastikan titik dalam 2 km dari lapakmu dan waktunya masih berlaku, lalu coba lagi.');
+              setBusy(false);
+            }
+          },
         },
-      ]}
-    >
-      <Text style={[typography.labelChip, { color: selected ? selectedText : colors.ink }]}>{label}</Text>
-    </Pressable>
-  );
+      ],
+    );
+  }
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.canvas }]}>
@@ -181,9 +218,6 @@ export default function AturJadwal() {
         <Text accessibilityRole="header" style={[typography.title, { color: colors.ink }]}>
           Usulkan jadwal
         </Text>
-        <Helper>
-          Pilih tempat umum yang ramai dan terang, misalnya minimarket, stasiun, atau kantor pos. Jangan di rumah.
-        </Helper>
         <View style={styles.searchField}>
           <TextField
             label="Cari tempat"
@@ -200,7 +234,14 @@ export default function AturJadwal() {
         </View>
       </View>
 
-      <View style={[styles.map, { backgroundColor: colors.mapLand, borderColor: colors.line }]}>
+      {/* Peta besar selama titik dicari atau digeser; setelah tempat dipilih dari hasil cari, peta mengecil. */}
+      <View
+        style={[
+          styles.map,
+          { height: picked && !searching && !tooFar ? 140 : 220 },
+          { backgroundColor: colors.mapLand, borderColor: colors.line },
+        ]}
+      >
         {mapStyle && start ? (
           <MapLibreMap
             style={StyleSheet.absoluteFill}
@@ -225,13 +266,13 @@ export default function AturJadwal() {
         <View pointerEvents="none" style={styles.pinWrap}>
           <MeetingPin />
         </View>
-        {needsMove && mapStyle && start ? (
+        {(needsMove || tooFar) && mapStyle && start ? (
           <View
             pointerEvents="none"
             style={[styles.nudge, { backgroundColor: colors.surface, borderColor: colors.line }]}
           >
             <Text style={[typography.micro, { color: colors.ink }]}>
-              Cari tempat, atau geser peta ke tempat bertemu.
+              {tooFar ? 'Terlalu jauh dari lapakmu. Pilih titik dalam 2 km.' : 'Cari tempat, atau geser peta ke tempat bertemu.'}
             </Text>
           </View>
         ) : null}
@@ -240,6 +281,10 @@ export default function AturJadwal() {
       </View>
 
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <Helper>
+          Tempat umum yang ramai, dalam 2 km dari lapakmu: minimarket, stasiun, atau kantor pos. Bukan rumah. Usulan hanya
+          bisa dikirim sekali.
+        </Helper>
         <TextField
           label="Nama tempat"
           value={pointName}
@@ -249,29 +294,55 @@ export default function AturJadwal() {
           hint="Pembeli melihat nama ini dan titiknya di peta."
         />
 
-        <Text style={[typography.labelChip, { color: colors.ink }]}>Hari</Text>
-        <View style={styles.chips}>
-          {days.length === 0 ? (
-            <Text style={[typography.caption, { color: colors.muted }]}>
-              Tidak ada waktu tersisa sebelum batas serah terima.
-            </Text>
-          ) : (
-            days.map((d) =>
-              chip(d.dayStartMs, d.label, d.dayStartMs === day, () => {
-                setDay(d.dayStartMs);
-                setHour(null);
-              }),
-            )
-          )}
-        </View>
+        {closed && tx ? (
+          <Notice>
+            {alreadyProposed
+              ? 'Jadwal untuk pesanan ini sudah diusulkan. Usulan hanya bisa dikirim sekali.'
+              : `Batas usulan jadwal (4 jam setelah pembayaran) sudah lewat pada ${formatDeadline(deadline)}.`}
+          </Notice>
+        ) : (
+          <Helper>Usulkan paling lambat {tx && now ? formatDeadline(deadline) : '…'}.</Helper>
+        )}
 
-        {selectedDay ? (
-          <>
-            <Text style={[typography.labelChip, { color: colors.ink }]}>Jam mulai (WIB, 1 jam)</Text>
-            <View style={styles.chips}>
-              {selectedDay.hours.map((h) => chip(h, formatHour(h), h === hour, () => setHour(h)))}
-            </View>
-          </>
+        <Text style={[typography.navTitle, { color: colors.ink }]}>
+          Pilihan waktu ({chosen.length} dari {MAX_WINDOWS})
+        </Text>
+        <Helper>Pilih {MIN_WINDOWS} sampai {MAX_WINDOWS} waktu. Pembeli memilih salah satunya.</Helper>
+        <SlotPicker days={days} selected={chosen} onToggle={toggle} multiple max={MAX_WINDOWS} />
+
+        {chosen.length > 0 ? (
+          <View style={[styles.picked, { borderColor: colors.line, backgroundColor: colors.surface }]}>
+            {chosen.map((w, i) => (
+              <View
+                key={w}
+                style={[
+                  styles.pickedRow,
+                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+                ]}
+              >
+                <Text style={[typography.monoPrice, styles.flex, { fontSize: 15, color: colors.ink }]}>
+                  {formatWindow(w)}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Hapus ${formatWindow(w)}`}
+                  hitSlop={8}
+                  onPress={() => toggle(w)}
+                  style={styles.remove}
+                >
+                  <Text style={[typography.labelChip, { color: colors.muted }]}>Hapus</Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {evening ? (
+          <CheckRow
+            label="Titik ini tempat umum yang terang dan ramai di malam hari (wajib untuk waktu mulai 18.00 ke atas)."
+            checked={wellLit}
+            onPress={() => setWellLit((v) => !v)}
+          />
         ) : null}
 
         {error ? <Notice>{error}</Notice> : null}
@@ -282,26 +353,37 @@ export default function AturJadwal() {
         <Helper center>
           {needsMove
             ? 'Cari tempat atau geser peta dulu.'
-            : startMs
-              ? formatWindow(startMs)
-              : 'Pilih nama tempat, hari, dan jam.'}
+            : tooFar
+              ? 'Titik harus dalam 2 km dari area lapakmu.'
+              : !nameOk
+                ? 'Isi nama tempat.'
+                : chosen.length < MIN_WINDOWS
+                  ? `Pilih paling sedikit ${MIN_WINDOWS} waktu.`
+                  : evening && !wellLit
+                    ? 'Centang konfirmasi titik terang, atau hapus waktu mulai 18.00 ke atas.'
+                    : `${chosen.length} pilihan waktu siap dikirim.`}
         </Helper>
       </ActionBar>
     </View>
   );
 }
 
-/** Hasil pencarian menutupi peta, jadi tetap terlihat di atas keyboard dan bisa dipilih sekali tap. */
+/** Daftar hasil menutupi peta (tetap terlihat di atas keyboard); pesan tanpa hasil hanya pita di atas peta. */
 function PlaceResults({ state, onPick }: { state: SearchState; onPick: (place: Place) => void }) {
   const { colors } = useTheme();
   const message =
     state.kind === 'failed'
       ? 'Pencarian belum bisa dipakai. Cek koneksi internet, atau geser peta saja.'
       : state.kind === 'done' && state.places.length === 0
-        ? `Tidak ada "${state.query}" di sekitar lapakmu. Hasil dibatasi sekitar 10 km dari area lapak. Coba nama lain, atau geser peta.`
+        ? `Tidak ada "${state.query}" di sekitar lapakmu. Hasil dibatasi 2 km dari area lapak. Coba nama lain, atau geser peta.`
         : null;
   return (
-    <View style={[styles.results, { backgroundColor: colors.surface }]}>
+    <View
+      style={[
+        state.kind === 'done' && state.places.length > 0 ? styles.results : styles.resultsBanner,
+        { backgroundColor: colors.surface, borderColor: colors.line },
+      ]}
+    >
       {state.kind === 'idle' || state.kind === 'loading' ? (
         <View style={styles.resultsState}>
           <ActivityIndicator color={colors.muted} />
@@ -354,12 +436,21 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   searchField: { alignSelf: 'stretch' },
   results: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  // Pesan kosong/gagal/memuat hanya menutup bagian atas, jadi peta tetap bisa digeser.
+  resultsBanner: {
+    position: 'absolute',
+    top: spacing.snug,
+    left: spacing.snug,
+    right: spacing.snug,
+    borderRadius: radius.cell,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   resultsState: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.tight,
-    padding: spacing.gutter,
+    padding: spacing.snug,
   },
   center: { textAlign: 'center' },
   resultRow: {
@@ -378,7 +469,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   map: {
-    height: 220,
     marginHorizontal: spacing.gutter,
     borderRadius: radius.panel,
     borderWidth: StyleSheet.hairlineWidth,
@@ -407,13 +497,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   form: { padding: spacing.gutter, gap: spacing.snug },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.tight },
-  chip: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: radius.cell,
-    borderWidth: 1,
+  flex: { flex: 1 },
+  picked: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.cell },
+  pickedRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingLeft: spacing.snug,
+    minHeight: touch.listRow,
   },
+  remove: { minHeight: touch.listRow, justifyContent: 'center', paddingHorizontal: spacing.snug },
 });

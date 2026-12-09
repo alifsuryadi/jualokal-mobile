@@ -3,9 +3,10 @@
  * dipakai sebagai titik serah terima. TypeScript murni (tanpa import) supaya bisa diuji
  * `node --test`.
  *
- * Batas jarak mengikuti Firestore rules: titik usulan harus < 0,1° dari titik area publik
- * lapak (lat dan lng masing-masing). Pencarian dan penyaringan memakai 0,09° supaya tempat
- * yang tampil pasti diterima rules, termasuk setelah peta bergeser sedikit.
+ * Batas jarak mengikuti website (titik umum paling jauh 2 km) dan Firestore rules. Rules tidak
+ * punya fungsi kosinus, jadi jarak dihitung datar: (Δlat² + Δlng²) × 111,32² ≤ 2². Di
+ * Indonesia (dekat khatulistiwa) hasilnya sedikit lebih ketat dari jarak sebenarnya. App
+ * memakai rumus yang sama dengan sedikit cadangan supaya titik yang tampil pasti diterima.
  */
 
 export type PlacePoint = { lat: number; lng: number };
@@ -22,8 +23,13 @@ export type Place = {
   lng: number;
 };
 
-/** Jarak maksimum (derajat) dari titik area lapak; sedikit di bawah batas rules 0,1°. */
-export const PLACE_RANGE_DEG = 0.09;
+/** Jarak maksimum titik serah terima dari titik area publik lapak (rules). */
+export const PLACE_RANGE_KM = 2;
+export const KM_PER_DEG = 111.32;
+/** Cadangan di app supaya titik di tepi tidak ditolak rules karena pembulatan. */
+const APP_RANGE_KM = 1.98;
+/** Setengah sisi kotak pencarian (derajat), sekitar 2 km. */
+export const PLACE_RANGE_DEG = Math.round((PLACE_RANGE_KM / KM_PER_DEG) * 1e5) / 1e5;
 
 /** Panjang minimum kata kunci sebelum mencari. */
 export const PLACE_QUERY_MIN = 3;
@@ -42,8 +48,13 @@ export function placeSearchBox(area: PlacePoint): [number, number, number, numbe
   ];
 }
 
+/** Jarak datar (km) seperti hitungan rules; di Indonesia sedikit lebih besar dari jarak asli. */
+export function flatDistanceKm(area: PlacePoint, point: PlacePoint): number {
+  return Math.hypot(point.lat - area.lat, point.lng - area.lng) * KM_PER_DEG;
+}
+
 export function withinPlaceRange(area: PlacePoint, point: PlacePoint): boolean {
-  return Math.abs(point.lat - area.lat) < PLACE_RANGE_DEG && Math.abs(point.lng - area.lng) < PLACE_RANGE_DEG;
+  return flatDistanceKm(area, point) <= APP_RANGE_KM;
 }
 
 /** Jenis tempat OSM (`osm_value`) yang umum dipakai untuk bertemu, dalam bahasa Indonesia. */

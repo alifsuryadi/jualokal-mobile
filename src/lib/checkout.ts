@@ -14,10 +14,10 @@ import {
 import { auth, db } from './firebase';
 import type { CurrentMember } from './member';
 import { orderProgress, type OrderProgress } from './orderProgress';
-import { HOLD_MS, holdChange, holdRelease, orderDoc } from '@/domain/checkout';
+import { formatDeadline, HOLD_MS, holdChange, holdRelease, orderDoc } from '@/domain/checkout';
 import { publicNameOf, slotChange } from '@/domain/selling';
 import { purchaseCountChange, tierOf } from '@/domain/tier';
-import { settleMyOrders, statsOf } from './tier';
+import { effectivePurchaseLimit, settleMyOrders, statsOf, strikeOf } from './tier';
 
 /**
  * Checkout: hold 5 menit, lepas hold, dan bayar simulasi (paket Spark, dijaga firestore.rules).
@@ -42,7 +42,7 @@ function requireUid(): string {
 
 export class CheckoutError extends Error {
   constructor(
-    readonly reason: 'held-by-other' | 'sold' | 'unavailable' | 'own-listing' | 'expired' | 'limit',
+    readonly reason: 'held-by-other' | 'sold' | 'unavailable' | 'own-listing' | 'expired' | 'limit' | 'suspended',
     message: string,
   ) {
     super(message);
@@ -66,6 +66,32 @@ type ListingData = {
   hold_buyer_id?: string | null;
   hold_started_at?: Timestamp | null;
 };
+
+/**
+ * Sama dengan rules: strike yang belum diproses atau pembekuan menahan checkout; selama strike
+ * aktif batas beli kembali ke tier terbawah.
+ */
+function checkPurchaseAllowed(profile: Parameters<typeof strikeOf>[0], active: number): void {
+  const strike = strikeOf(profile, Date.now());
+  if (strike.suspended || strike.pending) {
+    throw new CheckoutError(
+      'suspended',
+      strike.suspended && strike.suspendedUntilMs !== null
+        ? `Beli dan jual dibekukan sampai ${formatDeadline(strike.suspendedUntilMs)}.`
+        : 'Ada strike yang belum tercatat di akunmu.',
+    );
+  }
+  const stats = statsOf(profile);
+  const limit = effectivePurchaseLimit(stats, strike);
+  if (active >= limit) {
+    throw new CheckoutError(
+      'limit',
+      strike.active
+        ? `Selama strike keandalan aktif, kamu boleh punya ${limit} pembelian berjalan sekaligus.`
+        : `Tier ${tierOf(stats).label} boleh punya ${limit} pembelian berjalan sekaligus.`,
+    );
+  }
+}
 
 const startedMs = (data: ListingData) => data.hold_started_at?.toMillis() ?? null;
 
@@ -94,10 +120,7 @@ export function startHold(listingId: string): Promise<{ expiresAtMs: number }> {
         if (live && data.hold_buyer_id === uid) return; // lanjutkan hold sendiri
         if (live) throw new CheckoutError('held-by-other', 'Sedang di-checkout pembeli lain.');
         const p = profile.data() as { active_purchase_count?: number } | undefined;
-        const tier = tierOf(statsOf(profile.data()));
-        if ((p?.active_purchase_count ?? 0) >= tier.purchaseLimit) {
-          throw new CheckoutError('limit', `Tier ${tier.label} boleh punya ${tier.purchaseLimit} pembelian berjalan sekaligus.`);
-        }
+        checkPurchaseAllowed(profile.data(), p?.active_purchase_count ?? 0);
         tx.update(ref, holdChange(uid, serverTimestamp()));
       });
       const after = (await getDocFromServer(ref)).data() as ListingData;
@@ -146,10 +169,7 @@ export async function paySimulated(listingId: string, member: CurrentMember): Pr
         const profileRef = doc(db, 'member_profiles', uid);
         const [lapak, profile] = await Promise.all([tx.get(lapakRef), tx.get(profileRef)]);
         const active = (profile.data()?.active_purchase_count as number | undefined) ?? 0;
-        const tier = tierOf(statsOf(profile.data()));
-        if (active >= tier.purchaseLimit) {
-          throw new CheckoutError('limit', `Tier ${tier.label} boleh punya ${tier.purchaseLimit} pembelian berjalan sekaligus.`);
-        }
+        checkPurchaseAllowed(profile.data(), active);
         const lapakData = lapak.data() as { public_name: string; active_listing_count: number };
         tx.set(
           orderRef,

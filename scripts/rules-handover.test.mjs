@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { deleteField, doc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 
 import { snapToAreaCell } from '../src/domain/discovery.ts';
 import {
@@ -11,10 +11,9 @@ import {
   mismatchClaimChange,
   mismatchResponseChange,
   presenceChange,
-  presenceClear,
   sellerConfirmChange,
 } from '../src/domain/handover.ts';
-import { proposalChange, responseChange, wibDayStart } from '../src/domain/schedule.ts';
+import { rescheduleRequestChange, slotStart, wibDayStart } from '../src/domain/schedule.ts';
 import { lapakDoc } from '../src/domain/selling.ts';
 
 const [host, port] = (process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080').split(':');
@@ -33,7 +32,7 @@ const now = () => serverTimestamp();
 const AREA = snapToAreaCell({ lat: -6.2, lng: 106.85 });
 const MIN = 60_000;
 const NOW = Date.now();
-const ok = { distanceM: 40, accuracyM: 12 };
+const ok = { distanceM: 8, accuracyM: 12 };
 
 /** Pesanan O1 (budi beli dari rani) dengan jadwal disepakati mulai `startOffsetMin` dari sekarang. */
 async function seed({ startOffsetMin = 0, extra = {} } = {}) {
@@ -74,32 +73,25 @@ async function seed({ startOffsetMin = 0, extra = {} } = {}) {
 }
 
 const order = (uid) => doc(db(uid), 'orders', 'O1');
-/** Usulan jadwal besok 10.00 WIB, seperti app: kehadiran lama ikut dihapus. */
-const TOMORROW_10 = Timestamp.fromMillis(wibDayStart(NOW) + 24 * 60 * MIN + 10 * 60 * MIN);
-const propose = ({ uid = 'rani', keepPresence = false } = {}) =>
-  updateDoc(order(uid), {
-    ...proposalChange({ pointName: 'Stasiun Jatinegara', lat: AREA.lat, lng: AREA.lng, startAt: TOMORROW_10 }, now()),
-    ...(keepPresence ? {} : presenceClear(deleteField())),
-  });
 const present = (uid, role, v = ok) => updateDoc(order(uid), presenceChange(role, v, now()));
-const presentBoth = { presence_buyer_at: new Date(), presence_buyer_distance_m: 30, presence_buyer_accuracy_m: 10, presence_seller_at: new Date(), presence_seller_distance_m: 20, presence_seller_accuracy_m: 9 };
+const presentBoth = { presence_buyer_at: new Date(), presence_buyer_distance_m: 6, presence_buyer_accuracy_m: 10, presence_seller_at: new Date(), presence_seller_distance_m: 4, presence_seller_accuracy_m: 9 };
 
-describe('cek kehadiran', () => {
+describe('cek kehadiran (jendela 30 menit, 10 m, akurasi 25 m)', () => {
   test('pembeli dan penjual boleh hadir saat jendela terbuka', async () => {
     await seed();
     await assertSucceeds(present('budi', 'buyer'));
     await assertSucceeds(present('rani', 'seller'));
   });
-  test('boleh 15 menit lebih awal', async () => {
-    await seed({ startOffsetMin: 14 });
-    await assertSucceeds(present('budi', 'buyer'));
-  });
-  test('terlalu awal ditolak', async () => {
-    await seed({ startOffsetMin: 20 });
+  test('sebelum jendela mulai ditolak', async () => {
+    await seed({ startOffsetMin: 2 });
     await assertFails(present('budi', 'buyer'));
   });
-  test('setelah jendela + 15 menit ditolak', async () => {
-    await seed({ startOffsetMin: -80 });
+  test('menit ke-29 masih boleh', async () => {
+    await seed({ startOffsetMin: -29 });
+    await assertSucceeds(present('budi', 'buyer'));
+  });
+  test('setelah jendela 30 menit ditolak', async () => {
+    await seed({ startOffsetMin: -31 });
     await assertFails(present('budi', 'buyer'));
   });
   test('jadwal belum disepakati ditolak', async () => {
@@ -111,11 +103,15 @@ describe('cek kehadiran', () => {
     await assertFails(present('budi', 'seller'));
     await assertFails(present('citra', 'buyer'));
   });
-  test('jarak atau akurasi di atas 100 m ditolak', async () => {
+  test('jarak 10 m dan akurasi 25 m masih boleh', async () => {
     await seed();
-    await assertFails(present('budi', 'buyer', { distanceM: 101, accuracyM: 10 }));
-    await assertFails(present('budi', 'buyer', { distanceM: 10, accuracyM: 150 }));
-    await assertFails(present('budi', 'buyer', { distanceM: 10.5, accuracyM: 10 }));
+    await assertSucceeds(present('budi', 'buyer', { distanceM: 10, accuracyM: 25 }));
+  });
+  test('jarak di atas 10 m atau akurasi di atas 25 m ditolak', async () => {
+    await seed();
+    await assertFails(present('budi', 'buyer', { distanceM: 11, accuracyM: 10 }));
+    await assertFails(present('budi', 'buyer', { distanceM: 5, accuracyM: 26 }));
+    await assertFails(present('budi', 'buyer', { distanceM: 5.5, accuracyM: 10 }));
   });
   test('waktu harus waktu server dan tidak boleh dikirim ulang', async () => {
     await seed();
@@ -127,35 +123,16 @@ describe('cek kehadiran', () => {
     await seed();
     await assertFails(updateDoc(order('budi'), { ...presenceChange('buyer', ok, now()), presence_buyer_lat: -6.2 }));
   });
-  test('sebelum ada yang hadir, jadwal masih bisa diubah (kontrol)', async () => {
-    await seed({ startOffsetMin: 5 });
-    await assertSucceeds(propose());
+  test('jadwal ulang yang disetujui memindahkan jendela kehadiran', async () => {
+    await seed({ startOffsetMin: -10, extra: { reschedule_status: 'approved' } });
+    await assertSucceeds(present('budi', 'buyer'));
   });
-  test('setelah ada yang hadir dan jendela masih buka, jadwal tidak bisa diubah', async () => {
-    await seed({ startOffsetMin: 5 });
-    await assertSucceeds(present('rani', 'seller'));
-    await assertFails(propose());
-  });
-  test('setelah ada yang hadir, usulan tidak bisa dijawab', async () => {
-    await seed({ startOffsetMin: 5, extra: { schedule_status: 'proposed', presence_seller_at: new Date(), presence_seller_distance_m: 5, presence_seller_accuracy_m: 5 } });
-    await assertFails(updateDoc(order('budi'), responseChange('accepted', now())));
-    await seed({ startOffsetMin: 5, extra: { schedule_status: 'proposed' } });
-    await assertSucceeds(updateDoc(order('budi'), responseChange('accepted', now())));
-  });
-  test('jendela lewat dengan kehadiran sepihak: penjual boleh jadwal ulang dan kehadiran dihapus', async () => {
-    await seed({ startOffsetMin: -80, extra: { presence_seller_at: new Date(), presence_seller_distance_m: 5, presence_seller_accuracy_m: 5 } });
-    await assertFails(propose({ keepPresence: true }));
-    await assertSucceeds(propose());
-    const data = (await getDoc(order('rani'))).data();
-    if ('presence_seller_at' in data || data.schedule_status !== 'proposed') throw new Error('kehadiran belum terhapus');
-  });
-  test('jadwal ulang ditolak setelah pembeli menerima barang', async () => {
-    await seed({ startOffsetMin: -80, extra: { ...presentBoth, buyer_confirmed_at: new Date() } });
-    await assertFails(propose());
-  });
-  test('pembeli tidak bisa menjadwal ulang', async () => {
-    await seed({ startOffsetMin: -80, extra: { presence_buyer_at: new Date(), presence_buyer_distance_m: 5, presence_buyer_accuracy_m: 5 } });
-    await assertFails(propose({ uid: 'budi' }));
+  test('setelah ada yang hadir, jadwal ulang tidak bisa diminta', async () => {
+    const later = Timestamp.fromMillis(slotStart(wibDayStart(NOW) + 2 * 24 * 60 * MIN, 15 * 60));
+    await seed({ startOffsetMin: 13 * 60, extra: { presence_seller_at: new Date(), presence_seller_distance_m: 5, presence_seller_accuracy_m: 5 } });
+    await assertFails(updateDoc(order('budi'), rescheduleRequestChange(later, now())));
+    await seed({ startOffsetMin: 13 * 60 });
+    await assertSucceeds(updateDoc(order('budi'), rescheduleRequestChange(later, now())));
   });
 });
 

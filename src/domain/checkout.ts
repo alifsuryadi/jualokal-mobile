@@ -2,7 +2,7 @@
  * Aturan checkout, TypeScript murni (dipakai app, uji, dan disalin persis ke firestore.rules).
  *
  * Keputusan 2026-11-29 (MOBILE_PLAN §7): hold 5 menit, biaya layanan 2% ditanggung pembeli,
- * pembayaran simulasi, batas serah terima 3 hari sejak pembayaran berhasil.
+ * pembayaran simulasi, batas serah terima selesai 7 hari sejak pembayaran berhasil.
  *
  * Waktu selalu dari server: `hold_started_at` dan `paid_at` ditulis sebagai serverTimestamp,
  * batasnya dihitung dari situ (di rules dan di app), jadi jam HP yang salah tidak mengubah
@@ -10,7 +10,8 @@
  */
 
 export const HOLD_MS = 5 * 60 * 1000;
-export const HANDOVER_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+/** Batas serah terima selesai: 7 hari setelah pembayaran (sama dengan website). */
+export const HANDOVER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Biaya layanan 2%, dibulatkan ke rupiah terdekat (setengah ke atas) dengan bilangan bulat:

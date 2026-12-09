@@ -5,7 +5,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Icon } from '@/components/Icon';
 import { TabScreen } from '@/components/TabScreen';
 import { Button, Helper, Notice } from '@/components/ui';
+import { formatDeadline } from '@/domain/checkout';
 import { sellerInitials } from '@/domain/discovery';
+import type { StrikeStatus } from '@/domain/ending';
 import { tierBenefits, tierRemainingCopy, TIERS, type MemberStats } from '@/domain/tier';
 import { publicName } from '@/lib/member';
 import { useSession } from '@/lib/session';
@@ -89,6 +91,7 @@ export default function AkunScreen() {
             <Text accessibilityRole="header" style={[typography.titleSection, { color: colors.ink }]}>
               Kamu di tier {tier.tier.label}
             </Text>
+            <StrikeNotice strike={tier.strike} />
             <TierLadder stats={tier.stats} />
           </>
         ) : null}
@@ -114,6 +117,41 @@ export default function AkunScreen() {
         <Button variant="secondary" label="Keluar" onPress={handleSignOut} loading={busy} />
       </View>
     </TabScreen>
+  );
+}
+
+/**
+ * Strike keandalan milikku. Profil hanya bisa dibaca pemiliknya; tiket pesanan hanya menyebut
+ * strike ke pihak yang kena. Tidak tampil di profil publik.
+ * Tidak tampil bila tidak ada strike aktif.
+ */
+function StrikeNotice({ strike }: { strike: StrikeStatus }) {
+  const { colors } = useTheme();
+  if (!strike.suspended && !strike.active && !strike.pending) return null;
+  const [title, body] =
+    strike.suspended && strike.suspendedUntilMs !== null
+      ? [
+          'Beli dan jual dibekukan',
+          `Sampai ${formatDeadline(strike.suspendedUntilMs)}, karena 2 strike keandalan dalam 30 hari. Pesanan yang sudah berjalan tetap bisa diselesaikan.`,
+        ]
+      : strike.active && strike.activeUntilMs !== null
+        ? [
+            'Strike keandalan aktif',
+            `Sampai ${formatDeadline(strike.activeUntilMs)}, kamu boleh punya 1 pembelian berjalan sekaligus. Strike lagi sebelum itu membekukan beli dan jual selama 7 hari. Strike tidak tampil di profil publikmu.`,
+          ]
+        : ['Strike keandalan belum tercatat', 'Buka layar ini lagi saat HP terhubung ke server.'];
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${title}. ${body}`}
+      style={[styles.strike, { backgroundColor: colors.warnBg, borderColor: colors.warnLine }]}
+    >
+      <Icon name="alert" color={colors.warnInk} size={20} />
+      <View style={styles.flex}>
+        <Text style={[typography.navTitle, { color: colors.warnInk }]}>{title}</Text>
+        <Text style={[typography.caption, { color: colors.warnInk }]}>{body}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -245,6 +283,15 @@ function TierLadder({ stats }: { stats: MemberStats }) {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.gutter, gap: spacing.gutter },
   block: { gap: spacing.snug },
+  flex: { flex: 1 },
+  strike: {
+    flexDirection: 'row',
+    gap: spacing.snug,
+    alignItems: 'flex-start',
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: spacing.snug,
+  },
   person: { flexDirection: 'row', alignItems: 'center', gap: spacing.snug, marginTop: spacing.tight },
   avatar: {
     width: 56,

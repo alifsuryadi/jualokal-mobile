@@ -1,6 +1,6 @@
 {
   "name": "jualokal-mobile",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/eb-garamond": "^0.4.3",
@@ -39,13 +39,15 @@
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
+    "versi:rilis": "node scripts/naik-versi.mjs",
+    "apk:release": "node scripts/naik-versi.mjs && expo prebuild --platform android && expo run:android --variant release",
     "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "emulators": "./scripts/emulators.sh",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-jualokal-rules \"node --test scripts/rules.test.mjs scripts/rules-jual.test.mjs scripts/rules-checkout.test.mjs scripts/rules-chat.test.mjs scripts/rules-handover.test.mjs scripts/rules-tier.test.mjs\"",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-jualokal-rules \"node --test scripts/rules.test.mjs scripts/rules-jual.test.mjs scripts/rules-checkout.test.mjs scripts/rules-chat.test.mjs scripts/rules-handover.test.mjs scripts/rules-tier.test.mjs scripts/rules-ending.test.mjs\"",
     "lint": "expo lint",
-    "test:domain": "node --test scripts/discovery.test.mjs scripts/selling.test.mjs scripts/checkout.test.mjs scripts/chat-schedule.test.mjs scripts/handover.test.mjs scripts/tier.test.mjs scripts/place.test.mjs",
+    "test:domain": "node --test scripts/discovery.test.mjs scripts/selling.test.mjs scripts/checkout.test.mjs scripts/chat-schedule.test.mjs scripts/handover.test.mjs scripts/tier.test.mjs scripts/place.test.mjs scripts/ending.test.mjs",
     "seed": "node scripts/seed.mjs"
   },
   "private": true

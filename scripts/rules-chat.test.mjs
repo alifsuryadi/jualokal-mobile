@@ -17,7 +17,17 @@ import {
 } from 'firebase/firestore';
 
 import { snapToAreaCell } from '../src/domain/discovery.ts';
-import { messageDoc, proposalChange, responseChange, slotStart, wibDayStart } from '../src/domain/schedule.ts';
+import {
+  acceptWindowChange,
+  adjustmentRequestChange,
+  adjustmentReviewChange,
+  messageDoc,
+  proposalChange,
+  rescheduleRequestChange,
+  rescheduleReviewChange,
+  slotStart,
+  wibDayStart,
+} from '../src/domain/schedule.ts';
 import { lapakDoc } from '../src/domain/selling.ts';
 import { MUST_PASS } from './chat-samples.mjs';
 
@@ -36,11 +46,13 @@ const db = (uid) => env.authenticatedContext(uid).firestore();
 const now = () => serverTimestamp();
 const AREA = snapToAreaCell({ lat: -6.2, lng: 106.85 });
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 const NOW = Date.now();
-const TOMORROW = wibDayStart(NOW) + 24 * HOUR;
-const at = (hour, day = TOMORROW) => Timestamp.fromMillis(slotStart(day, hour));
+const TOMORROW = wibDayStart(NOW) + DAY;
+// Jendela mulai hh.mm WIB pada hari `day` (bawaan: besok).
+const at = (hh, mm = 0, day = TOMORROW) => Timestamp.fromMillis(slotStart(day, hh * 60 + mm));
 
-async function seed({ schedule = {} } = {}) {
+async function seed({ schedule = {}, paidAt = new Date(NOW - HOUR) } = {}) {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const s = ctx.firestore();
@@ -62,7 +74,7 @@ async function seed({ schedule = {} } = {}) {
       buyer_public_name: 'Budi',
       status: 'paid',
       escrow: 'held_simulated',
-      paid_at: new Date(NOW - HOUR),
+      paid_at: paidAt,
       ...schedule,
     });
   });
@@ -70,9 +82,10 @@ async function seed({ schedule = {} } = {}) {
 
 const msgs = (uid) => collection(db(uid), 'orders', 'O1', 'messages');
 const order = (uid) => doc(db(uid), 'orders', 'O1');
-const propose = (uid, overrides = {}) =>
+const POINT = { pointName: 'Indomaret Jl. Pemuda', lat: AREA.lat + 0.01, lng: AREA.lng, wellLit: false };
+const propose = (uid, input = {}, overrides = {}) =>
   updateDoc(order(uid), {
-    ...proposalChange({ pointName: 'Indomaret Jl. Pemuda', lat: AREA.lat + 0.01, lng: AREA.lng, startAt: at(10) }, now()),
+    ...proposalChange({ ...POINT, windows: [at(10), at(14)], ...input }, now()),
     ...overrides,
   });
 
@@ -112,57 +125,157 @@ describe('pesan', () => {
   });
 });
 
-describe('usul jadwal', () => {
+describe('usul jadwal (2–6 jendela 30 menit)', () => {
   beforeEach(() => seed());
 
-  test('penjual boleh mengusulkan', () => assertSucceeds(propose('rani')));
-  test('pembeli tidak boleh mengusulkan', () => assertFails(propose('budi')));
-  test('07.00 WIB (00.00 UTC) boleh', () => assertSucceeds(propose('rani', { schedule_start_at: at(7) })));
-  test('06.00 WIB ditolak', () => assertFails(propose('rani', { schedule_start_at: at(6) })));
-  test('21.00 WIB boleh', () => assertSucceeds(propose('rani', { schedule_start_at: at(21) })));
-  test('22.00 WIB ditolak', () => assertFails(propose('rani', { schedule_start_at: at(22) })));
-  test('bukan jam bulat ditolak', () =>
-    assertFails(propose('rani', { schedule_start_at: Timestamp.fromMillis(slotStart(TOMORROW, 10) + 30 * 60_000) })));
+  test('penjual boleh mengusulkan dua jendela', () => assertSucceeds(propose('rani')));
+  test('enam jendela boleh', () =>
+    assertSucceeds(propose('rani', { windows: [at(8), at(9), at(10), at(11), at(12), at(13)] })));
+  test('tujuh jendela ditolak', () =>
+    assertFails(propose('rani', { windows: [at(8), at(9), at(10), at(11), at(12), at(13), at(14)] })));
+  test('satu jendela ditolak', () => assertFails(propose('rani', { windows: [at(10)] })));
+  test('urutan tidak naik ditolak', () => assertFails(propose('rani', { windows: [at(14), at(10)] })));
+  test('jendela sama ditolak', () => assertFails(propose('rani', { windows: [at(10), at(10)] })));
+  test('07.00 dan 21.30 WIB boleh (21.30 dengan titik terang)', () =>
+    assertSucceeds(propose('rani', { windows: [at(7), at(21, 30)], wellLit: true })));
+  test('06.30 WIB ditolak', () => assertFails(propose('rani', { windows: [at(6, 30), at(10)] })));
+  test('22.00 WIB ditolak', () => assertFails(propose('rani', { windows: [at(10), at(22)], wellLit: true })));
+  test('mulai :15 ditolak', () => assertFails(propose('rani', { windows: [at(10, 15), at(14)] })));
+  test('18.00 WIB tanpa titik terang ditolak', () => assertFails(propose('rani', { windows: [at(10), at(18)] })));
+  test('18.00 WIB dengan titik terang boleh', () =>
+    assertSucceeds(propose('rani', { windows: [at(10), at(18)], wellLit: true })));
+  test('17.30 WIB tanpa titik terang boleh', () => assertSucceeds(propose('rani', { windows: [at(10), at(17, 30)] })));
+  test('titik terang harus boolean', () => assertFails(propose('rani', {}, { schedule_well_lit: 'ya' })));
   test('waktu lampau ditolak', () =>
-    assertFails(propose('rani', { schedule_start_at: Timestamp.fromMillis(NOW - 2 * HOUR) })));
-  test('melewati batas 3 hari ditolak', () =>
-    assertFails(propose('rani', { schedule_start_at: at(12, TOMORROW + 3 * 24 * HOUR) })));
-  test('titik jauh dari lapak ditolak', () => assertFails(propose('rani', { schedule_lat: AREA.lat + 1 })));
-  test('nama titik kosong ditolak', () => assertFails(propose('rani', { schedule_point_name: 'ab' })));
-  test('tidak boleh ikut mengubah harga', () => assertFails(propose('rani', { price_idr: 1 })));
+    assertFails(propose('rani', { windows: [Timestamp.fromMillis(slotStart(wibDayStart(NOW) - DAY, 600)), at(10)] })));
+  test('melewati batas 7 hari ditolak', () => assertFails(propose('rani', { windows: [at(10), at(12, 0, TOMORROW + 7 * DAY)] })));
+  test('lewat 4 jam setelah bayar ditolak', async () => {
+    await seed({ paidAt: new Date(NOW - 5 * HOUR) });
+    await assertFails(propose('rani'));
+  });
+  test('titik 1,9 km dari lapak boleh', () => assertSucceeds(propose('rani', { lat: AREA.lat + 0.017 })));
+  test('titik 2,1 km dari lapak ditolak', () => assertFails(propose('rani', { lat: AREA.lat + 0.019 })));
+  test('titik diagonal 2,05 km ditolak (lingkaran, bukan kotak)', () =>
+    assertFails(propose('rani', { lat: AREA.lat + 0.013, lng: AREA.lng + 0.013 })));
+  test('usulan hanya sekali', async () => {
+    await assertSucceeds(propose('rani'));
+    await assertFails(propose('rani', { windows: [at(11), at(15)] }));
+  });
+  test('pesanan lama berstatus minta ubah boleh diusulkan', async () => {
+    await seed({ schedule: { schedule_status: 'change_requested', schedule_start_at: at(9), schedule_updated_at: new Date() } });
+    await assertSucceeds(propose('rani'));
+  });
+  test('nama titik kosong ditolak', () => assertFails(propose('rani', { pointName: 'ab' })));
+  test('tidak boleh ikut mengubah harga', () => assertFails(propose('rani', {}, { price_idr: 1 })));
+  test('pembeli tidak boleh mengusulkan', () => assertFails(propose('budi')));
   test('orang lain tidak boleh mengusulkan', () => assertFails(propose('citra')));
 });
 
-describe('jawab jadwal', () => {
-  const proposed = () =>
-    seed({
-      schedule: {
-        schedule_status: 'proposed',
-        schedule_point_name: 'Indomaret Jl. Pemuda',
-        schedule_lat: AREA.lat,
-        schedule_lng: AREA.lng,
-        schedule_start_at: at(10),
-        schedule_updated_at: new Date(),
-      },
-    });
-  beforeEach(proposed);
+const PROPOSED = {
+  schedule_status: 'proposed',
+  schedule_point_name: 'Indomaret Jl. Pemuda',
+  schedule_lat: AREA.lat,
+  schedule_lng: AREA.lng,
+  schedule_well_lit: false,
+  schedule_windows: [at(10), at(14)],
+  schedule_updated_at: new Date(NOW - HOUR / 2),
+};
 
-  test('pembeli boleh menerima', () => assertSucceeds(updateDoc(order('budi'), responseChange('accepted', now()))));
-  test('pembeli boleh minta ubah', () =>
-    assertSucceeds(updateDoc(order('budi'), responseChange('change_requested', now()))));
-  test('penjual tidak boleh menerima usulannya sendiri', () =>
-    assertFails(updateDoc(order('rani'), responseChange('accepted', now()))));
-  test('status lain ditolak', () => assertFails(updateDoc(order('budi'), responseChange('completed', now()))));
-  test('tidak bisa menerima kalau belum ada usulan', async () => {
-    await seed();
-    await assertFails(updateDoc(order('budi'), responseChange('accepted', now())));
+describe('pilih waktu', () => {
+  beforeEach(() => seed({ schedule: PROPOSED }));
+
+  test('pembeli boleh memilih salah satu jendela', () => assertSucceeds(updateDoc(order('budi'), acceptWindowChange(at(14), now()))));
+  test('waktu di luar usulan ditolak', () => assertFails(updateDoc(order('budi'), acceptWindowChange(at(11), now()))));
+  test('jendela usulan yang sudah mulai ditolak', async () => {
+    const past = Timestamp.fromMillis(slotStart(wibDayStart(NOW) - DAY, 600));
+    await seed({ schedule: { ...PROPOSED, schedule_windows: [past, at(14)] } });
+    await assertFails(updateDoc(order('budi'), acceptWindowChange(past, now())));
+    await assertSucceeds(updateDoc(order('budi'), acceptWindowChange(at(14), now())));
   });
-  test('penjual boleh mengusulkan ulang setelah diterima', async () => {
-    await assertSucceeds(updateDoc(order('budi'), responseChange('accepted', now())));
-    await assertSucceeds(propose('rani', { schedule_start_at: at(14) }));
+  test('penjual tidak boleh memilih', () => assertFails(updateDoc(order('rani'), acceptWindowChange(at(10), now()))));
+  test('lewat 24 jam setelah bayar ditolak', async () => {
+    await seed({ schedule: PROPOSED, paidAt: new Date(NOW - 25 * HOUR) });
+    await assertFails(updateDoc(order('budi'), acceptWindowChange(at(10), now())));
+  });
+  test('tidak bisa memilih kalau belum ada usulan', async () => {
+    await seed();
+    await assertFails(updateDoc(order('budi'), acceptWindowChange(at(10), now())));
+  });
+  test('usulan lama (satu waktu) bisa diterima apa adanya', async () => {
+    const legacy = { schedule_status: 'proposed', schedule_point_name: 'Indomaret', schedule_lat: AREA.lat, schedule_lng: AREA.lng, schedule_start_at: at(9), schedule_updated_at: new Date() };
+    await seed({ schedule: legacy });
+    await assertFails(updateDoc(order('budi'), acceptWindowChange(at(10), now())));
+    await assertSucceeds(updateDoc(order('budi'), acceptWindowChange(at(9), now())));
   });
   test('pesanan tetap terbaca kedua pihak', async () => {
     await assertSucceeds(getDoc(order('budi')));
     await assertSucceeds(getDoc(order('rani')));
+  });
+});
+
+describe('minta waktu lain (penyesuaian)', () => {
+  beforeEach(() => seed({ schedule: PROPOSED }));
+  const ask = (uid, t) => updateDoc(order(uid), adjustmentRequestChange(t, now()));
+
+  test('pembeli boleh meminta satu waktu lain', () => assertSucceeds(ask('budi', at(16))));
+  test('waktu yang sudah diusulkan ditolak', () => assertFails(ask('budi', at(10))));
+  test('malam di titik yang tidak terang ditolak', () => assertFails(ask('budi', at(19))));
+  test('malam di titik terang boleh', async () => {
+    await seed({ schedule: { ...PROPOSED, schedule_well_lit: true } });
+    await assertSucceeds(ask('budi', at(19)));
+  });
+  test('penjual tidak boleh meminta', () => assertFails(ask('rani', at(16))));
+  test('hanya sekali', async () => {
+    await assertSucceeds(ask('budi', at(16)));
+    await assertSucceeds(updateDoc(order('rani'), adjustmentReviewChange(false, null, now())));
+    await assertFails(ask('budi', at(17)));
+    // Setelah ditolak, pembeli tetap bisa memilih jendela usulan.
+    await assertSucceeds(updateDoc(order('budi'), acceptWindowChange(at(10), now())));
+  });
+  test('penjual menyetujui: waktu permintaan jadi jadwal', async () => {
+    await assertSucceeds(ask('budi', at(16)));
+    await assertFails(updateDoc(order('rani'), adjustmentReviewChange(true, at(17), now())));
+    await assertFails(updateDoc(order('budi'), adjustmentReviewChange(true, at(16), now())));
+    await assertSucceeds(updateDoc(order('rani'), adjustmentReviewChange(true, at(16), now())));
+    const snap = await getDoc(order('rani'));
+    if (snap.data().schedule_status !== 'accepted') throw new Error('status belum accepted');
+  });
+});
+
+describe('jadwal ulang', () => {
+  const D2 = TOMORROW + DAY;
+  const accepted = (start, extra = {}) =>
+    seed({ schedule: { ...PROPOSED, schedule_windows: [start, at(14, 0, D2)], schedule_status: 'accepted', schedule_start_at: start, ...extra } });
+  const ask = (uid, t) => updateDoc(order(uid), rescheduleRequestChange(t, now()));
+  beforeEach(() => accepted(at(10, 0, D2)));
+
+  test('pembeli boleh meminta sekali, > 12 jam sebelumnya', () => assertSucceeds(ask('budi', at(15, 0, D2))));
+  test('waktu yang sama ditolak', () => assertFails(ask('budi', at(10, 0, D2))));
+  test('penjual tidak boleh meminta', () => assertFails(ask('rani', at(15, 0, D2))));
+  test('12 jam atau kurang sebelum jendela ditolak', async () => {
+    await accepted(Timestamp.fromMillis(NOW + 6 * HOUR));
+    await assertFails(ask('budi', at(15, 0, D2)));
+  });
+  test('penjual menyetujui: waktu baru jadi jadwal', async () => {
+    await assertSucceeds(ask('budi', at(15, 0, D2)));
+    await assertFails(updateDoc(order('budi'), rescheduleReviewChange(true, at(15, 0, D2), now())));
+    await assertFails(updateDoc(order('rani'), rescheduleReviewChange(true, at(16, 0, D2), now())));
+    await assertSucceeds(updateDoc(order('rani'), rescheduleReviewChange(true, at(15, 0, D2), now())));
+    const snap = await getDoc(order('rani'));
+    if (snap.data().schedule_start_at.toMillis() !== at(15, 0, D2).toMillis()) throw new Error('jadwal tidak berubah');
+  });
+  test('ditolak: tidak bisa meminta lagi', async () => {
+    await assertSucceeds(ask('budi', at(15, 0, D2)));
+    await assertSucceeds(updateDoc(order('rani'), rescheduleReviewChange(false, null, now())));
+    await assertFails(ask('budi', at(16, 0, D2)));
+  });
+  test('setelah jendela lama mulai, penjual tidak bisa menyetujui, tapi masih bisa menolak', async () => {
+    await accepted(Timestamp.fromMillis(NOW - 5 * 60_000), {
+      reschedule_status: 'pending',
+      reschedule_start_at: at(15, 0, D2),
+      reschedule_updated_at: new Date(NOW - DAY),
+    });
+    await assertFails(updateDoc(order('rani'), rescheduleReviewChange(true, at(15, 0, D2), now())));
+    await assertSucceeds(updateDoc(order('rani'), rescheduleReviewChange(false, null, now())));
   });
 });

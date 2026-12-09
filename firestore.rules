@@ -82,7 +82,22 @@ service cloud.firestore {
     }
 
     function purchaseLimitOf(p) {
-      return [1, 3, 5][tierRank(p)];
+      return strikeActive(p) ? 1 : [1, 3, 5][tierRank(p)];
+    }
+
+    // ---- Strike keandalan (src/domain/ending.ts) ----------------------------------------
+    // Aktif 30 hari sejak strike terakhir. Strike kedua yang berdekatan membekukan 7 hari.
+    // `strike_pending` dinaikkan pihak yang mengakhiri pesanan; selama belum di-settle,
+    // pemiliknya tidak bisa checkout atau memasang barang (strike tidak bisa dihindari).
+
+    function strikeActive(p) {
+      return p.get('last_strike_at', null) != null
+        && p.last_strike_at + duration.value(30, 'd') > request.time;
+    }
+
+    function canTrade(p) {
+      return p.get('strike_pending', 0) == 0
+        && (p.get('suspended_until', null) == null || p.suspended_until <= request.time);
     }
 
     function publicNameOf(p) {
@@ -207,6 +222,7 @@ service cloud.firestore {
         && d.hold_started_at == request.time
         && p.identity_verification_status == 'simulated_verified'
         && p.is_restricted == false
+        && canTrade(p)
         && p.get('active_purchase_count', 0) < purchaseLimitOf(p);
     }
 
@@ -313,67 +329,171 @@ service cloud.firestore {
         && !d.text.lower().matches('(?s).*(https?://|www[.]).*');
     }
 
-    function wibHourOf(t) {
-      return (t.hours() + 7) % 24;
+    // Menit dalam hari WIB (0–1439). Rules memeriksa jam dalam WIB, sama dengan app.
+    function wibMinuteOf(t) {
+      return ((t.hours() + 7) % 24) * 60 + t.minutes();
     }
 
+    // Jendela 30 menit yang sah (sama dengan website): mulai tepat :00/:30, di dalam
+    // 07.00–22.00 WIB, belum mulai, selesai paling lambat 7 hari setelah pembayaran, dan
+    // jendela mulai 18.00 WIB hanya di titik umum yang terang.
+    function isSlot(t, paidAt, wellLit) {
+      return t is timestamp
+        && t.minutes() in [0, 30] && t.seconds() == 0 && t.nanos() == 0
+        && wibMinuteOf(t) >= 420 && wibMinuteOf(t) <= 1290
+        && t > request.time
+        && t + duration.value(30, 'm') <= paidAt + duration.value(7, 'd')
+        && (wibMinuteOf(t) < 1080 || wellLit == true);
+    }
+
+    // Jendela ke-i (bila ada) sah dan lebih lambat dari jendela sebelumnya (urut naik ketat,
+    // sekaligus tidak ada yang sama).
+    function isNthWindow(w, i, paidAt, wellLit) {
+      return w.size() <= i || (isSlot(w[i], paidAt, wellLit) && (i == 0 || w[i - 1] < w[i]));
+    }
+
+    // Titik bertemu paling jauh 2 km dari area lapak (jarak datar: 1° ≈ 111,32 km).
+    function withinPlaceRange(lat, lng, lapak) {
+      let dlat = lat - lapak.area_lat;
+      let dlng = lng - lapak.area_lng;
+      return (dlat * dlat + dlng * dlng) * 12392.1424 <= 4;
+    }
+
+    function scheduleStatusOf(r) {
+      return r.get('schedule_status', 'none');
+    }
+
+    // Penjual mengusulkan 2–6 jendela sekaligus, sekali, paling lambat 4 jam setelah bayar.
+    // ('change_requested' = pesanan lama sebelum aturan ini, diperlakukan seperti belum ada usulan.)
     function isProposal() {
       let r = resource.data;
       let d = request.resource.data;
       let lapak = get(path('lapak', r.seller_id)).data;
-      let start = d.schedule_start_at;
+      let w = d.schedule_windows;
       return request.auth.uid == r.seller_id
         && r.status == 'paid'
-        // Setelah ada yang hadir, jadwal baru hanya boleh bila jendela sudah lewat tanpa
-        // serah terima; catatan kehadiran lama ikut dihapus.
-        && (!handoverStarted(r) || rescheduleAfterWindow(r))
-        && !handoverStarted(d)
+        && scheduleStatusOf(r) in ['none', 'change_requested']
+        && request.time <= r.paid_at + duration.value(4, 'h')
         && d.diff(r).affectedKeys().hasOnly([
           'schedule_status', 'schedule_point_name', 'schedule_lat', 'schedule_lng',
-          'schedule_start_at', 'schedule_updated_at',
-          'presence_buyer_at', 'presence_buyer_distance_m', 'presence_buyer_accuracy_m',
-          'presence_seller_at', 'presence_seller_distance_m', 'presence_seller_accuracy_m'])
+          'schedule_well_lit', 'schedule_windows', 'schedule_updated_at'])
         && d.schedule_status == 'proposed'
         && d.schedule_point_name is string
         && d.schedule_point_name.size() >= 3 && d.schedule_point_name.size() <= 80
         && d.schedule_point_name == d.schedule_point_name.trim()
         && d.schedule_lat is number && d.schedule_lng is number
-        // Titik umum di sekitar lapak (±0,1° ≈ 11 km), bukan sembarang tempat.
-        && math.abs(d.schedule_lat - lapak.area_lat) < 0.1
-        && math.abs(d.schedule_lng - lapak.area_lng) < 0.1
-        && start is timestamp
-        && start > request.time
-        && start + duration.value(1, 'h') <= r.paid_at + duration.value(3, 'd')
-        && start.minutes() == 0 && start.seconds() == 0
-        && wibHourOf(start) >= 7 && wibHourOf(start) <= 21
+        && withinPlaceRange(d.schedule_lat, d.schedule_lng, lapak)
+        && d.schedule_well_lit is bool
+        && w is list && w.size() >= 2 && w.size() <= 6
+        && isNthWindow(w, 0, r.paid_at, d.schedule_well_lit)
+        && isNthWindow(w, 1, r.paid_at, d.schedule_well_lit)
+        && isNthWindow(w, 2, r.paid_at, d.schedule_well_lit)
+        && isNthWindow(w, 3, r.paid_at, d.schedule_well_lit)
+        && isNthWindow(w, 4, r.paid_at, d.schedule_well_lit)
+        && isNthWindow(w, 5, r.paid_at, d.schedule_well_lit)
         && d.schedule_updated_at == request.time;
     }
 
-    function isScheduleResponse() {
+    // Pembeli memilih salah satu jendela usulan (juga setelah permintaan penyesuaiannya
+    // ditolak), paling lambat 24 jam setelah bayar. Usulan lama berisi satu waktu saja.
+    function isAcceptWindow() {
       let r = resource.data;
       let d = request.resource.data;
+      let start = d.schedule_start_at;
       return request.auth.uid == r.buyer_id
         && r.status == 'paid'
-        && !handoverStarted(r)
-        && r.get('schedule_status', 'none') == 'proposed'
-        && r.schedule_start_at > request.time
-        && d.diff(r).affectedKeys().hasOnly(['schedule_status', 'schedule_updated_at'])
-        && d.schedule_status in ['accepted', 'change_requested']
+        && scheduleStatusOf(r) in ['proposed', 'adjustment_declined']
+        && request.time <= r.paid_at + duration.value(24, 'h')
+        && d.diff(r).affectedKeys().hasOnly(['schedule_status', 'schedule_start_at', 'schedule_updated_at'])
+        && d.schedule_status == 'accepted'
+        && start is timestamp
+        && start > request.time
+        && ('schedule_windows' in r ? start in r.schedule_windows : start == r.schedule_start_at)
         && d.schedule_updated_at == request.time;
+    }
+
+    // Sekali saja: pembeli meminta satu jendela lain (bukan salah satu usulan).
+    function isAdjustmentRequest() {
+      let r = resource.data;
+      let d = request.resource.data;
+      let t = d.schedule_adjust_start_at;
+      return request.auth.uid == r.buyer_id
+        && r.status == 'paid'
+        && scheduleStatusOf(r) == 'proposed'
+        && 'schedule_windows' in r
+        && request.time <= r.paid_at + duration.value(24, 'h')
+        && d.diff(r).affectedKeys().hasOnly(['schedule_status', 'schedule_adjust_start_at', 'schedule_updated_at'])
+        && d.schedule_status == 'adjustment_requested'
+        && isSlot(t, r.paid_at, r.get('schedule_well_lit', false))
+        && !(t in r.schedule_windows)
+        && d.schedule_updated_at == request.time;
+    }
+
+    function isAdjustmentReview() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return request.auth.uid == r.seller_id
+        && r.status == 'paid'
+        && scheduleStatusOf(r) == 'adjustment_requested'
+        && request.time <= r.paid_at + duration.value(24, 'h')
+        && d.schedule_updated_at == request.time
+        && (
+          (d.diff(r).affectedKeys().hasOnly(['schedule_status', 'schedule_start_at', 'schedule_updated_at'])
+            && d.schedule_status == 'accepted'
+            && d.schedule_start_at == r.schedule_adjust_start_at
+            && d.schedule_start_at > request.time)
+          || (d.diff(r).affectedKeys().hasOnly(['schedule_status', 'schedule_updated_at'])
+            && d.schedule_status == 'adjustment_declined')
+        );
+    }
+
+    // Setelah sepakat, pembeli boleh meminta jadwal ulang satu kali, lebih dari 12 jam sebelum
+    // jendela mulai.
+    function isRescheduleRequest() {
+      let r = resource.data;
+      let d = request.resource.data;
+      let t = d.reschedule_start_at;
+      return request.auth.uid == r.buyer_id
+        && r.status == 'paid'
+        && scheduleStatusOf(r) == 'accepted'
+        && !('reschedule_status' in r)
+        && !handoverStarted(r)
+        && request.time < r.schedule_start_at - duration.value(12, 'h')
+        && d.diff(r).affectedKeys().hasOnly(['reschedule_status', 'reschedule_start_at', 'reschedule_updated_at'])
+        && d.reschedule_status == 'pending'
+        && isSlot(t, r.paid_at, r.get('schedule_well_lit', false))
+        && t != r.schedule_start_at
+        && d.reschedule_updated_at == request.time;
+    }
+
+    // Disetujui (hanya sebelum jendela lama mulai) = waktu baru jadi jadwal. Ditolak kapan saja
+    // = jadwal lama tetap.
+    function isRescheduleReview() {
+      let r = resource.data;
+      let d = request.resource.data;
+      return request.auth.uid == r.seller_id
+        && r.status == 'paid'
+        && r.get('reschedule_status', null) == 'pending'
+        && d.reschedule_updated_at == request.time
+        && (
+          (d.diff(r).affectedKeys().hasOnly([
+              'reschedule_status', 'reschedule_updated_at', 'schedule_start_at', 'schedule_updated_at'])
+            && request.time < r.schedule_start_at
+            && d.reschedule_status == 'approved'
+            && d.schedule_start_at == r.reschedule_start_at
+            && d.schedule_start_at > request.time
+            && d.schedule_updated_at == request.time)
+          || (d.diff(r).affectedKeys().hasOnly(['reschedule_status', 'reschedule_updated_at'])
+            && d.reschedule_status == 'declined')
+        );
     }
 
     // ---- Serah terima --------------------------------------------------------------
-    // Kehadiran dinyatakan HP masing-masing (jarak ≤ 100 m, akurasi ≤ 100 m); rules hanya
-    // memeriksa waktu, pihak, dan bentuknya. Koordinat tidak disimpan.
+    // Kehadiran dinyatakan HP masing-masing (jarak ≤ 10 m, akurasi ≤ 25 m, sama dengan website);
+    // rules memeriksa waktu, pihak, dan bentuknya. Koordinat tidak disimpan.
 
     function handoverStarted(r) {
       return r.keys().hasAny(['presence_buyer_at', 'presence_seller_at']);
-    }
-
-    function rescheduleAfterWindow(r) {
-      return r.get('schedule_status', 'none') == 'accepted'
-        && !('buyer_confirmed_at' in r)
-        && request.time > r.schedule_start_at + duration.value(75, 'm');
     }
 
     function bothPresent(r) {
@@ -393,15 +513,15 @@ service cloud.firestore {
       let acc = 'presence_' + role + '_accuracy_m';
       return role != 'none'
         && r.status == 'paid'
-        && r.get('schedule_status', 'none') == 'accepted'
+        && scheduleStatusOf(r) == 'accepted'
         && !(at in r)
         && d.diff(r).affectedKeys().hasOnly([at, dist, acc])
         && d[at] == request.time
-        && d[dist] is int && d[dist] >= 0 && d[dist] <= 100
-        && d[acc] is int && d[acc] >= 0 && d[acc] <= 100
-        // Dibuka 15 menit sebelum jendela 1 jam, ditutup 15 menit setelahnya.
-        && request.time >= r.schedule_start_at - duration.value(15, 'm')
-        && request.time <= r.schedule_start_at + duration.value(75, 'm');
+        && d[dist] is int && d[dist] >= 0 && d[dist] <= 10
+        && d[acc] is int && d[acc] >= 0 && d[acc] <= 25
+        // Hanya di dalam jendela 30 menit yang disepakati.
+        && request.time >= r.schedule_start_at
+        && request.time <= r.schedule_start_at + duration.value(30, 'm');
     }
 
     function isBuyerConfirm() {
@@ -437,7 +557,7 @@ service cloud.firestore {
       let key = 'settled_' + roleOf(r);
       let p = getAfter(path('member_profiles', request.auth.uid)).data;
       return roleOf(r) != 'none'
-        && r.status in ['completed', 'refunded', 'disputed']
+        && r.status in ['completed', 'refunded', 'disputed', 'cancelled', 'no_show', 'expired']
         && !(key in r)
         && d.diff(r).affectedKeys().hasOnly([key])
         && d[key] == true
@@ -451,12 +571,96 @@ service cloud.firestore {
       let p = getAfter(path('member_profiles', request.auth.uid)).data;
       return request.auth.uid == r.buyer_id
         && r.status in ['paid', 'mismatch_claimed']
-        && request.time > r.paid_at + duration.value(3, 'd')
+        && request.time > r.paid_at + duration.value(7, 'd')
         && !('released_buyer' in r)
         && d.diff(r).affectedKeys().hasOnly(['released_buyer'])
         && d.released_buyer == true
         && p.get('last_order_id', null) == orderId
         && p.updated_at == request.time;
+    }
+
+    // ---- Berakhir tanpa serah terima (batal, tidak datang, kedaluwarsa) ------------------
+    // Uang selalu kembali ke pembeli (simulasi). `strike_party` dihitung di sini dari data
+    // pesanan dan waktu server; app hanya mengirim hasil yang sama.
+
+    function memberOf(r, party) {
+      return party == 'buyer' ? r.buyer_id : r.seller_id;
+    }
+
+    // Profil pihak yang kena strike naik `strike_pending` +1 dalam batch yang sama.
+    function strikeRecorded(r, party) {
+      let id = memberOf(r, party);
+      return party == null
+        || (getAfter(path('member_profiles', id)).data.get('strike_pending', 0)
+            == get(path('member_profiles', id)).data.get('strike_pending', 0) + 1
+          && getAfter(path('member_profiles', id)).data.get('strike_order_id', null) == r.order_id);
+    }
+
+    function isEnding(kind, party) {
+      let r = resource.data;
+      let d = request.resource.data;
+      return roleOf(r) != 'none'
+        && r.status == 'paid'
+        && d.diff(r).affectedKeys().hasOnly(['status', 'escrow', 'ended_by', 'ended_at', 'strike_party'])
+        && d.status == kind
+        && d.escrow == 'refunded_simulated'
+        && d.ended_by == roleOf(r)
+        && d.ended_at == request.time
+        && d.strike_party == party
+        && strikeRecorded(r, party);
+    }
+
+    // Batal: selama pembeli belum menerima barang. Terlambat (strike untuk yang membatalkan)
+    // bila jadwal sudah disepakati dan jendela mulai 4 jam lagi atau kurang (tanpa batas atas).
+    function cancelStrike(r) {
+      return scheduleStatusOf(r) == 'accepted'
+        && request.time >= r.schedule_start_at - duration.value(4, 'h') ? roleOf(r) : null;
+    }
+
+    function isCancel() {
+      let r = resource.data;
+      return !('buyer_confirmed_at' in r)
+        && isEnding('cancelled', cancelStrike(r));
+    }
+
+    // Hanya pihak yang sudah hadir, 15 menit setelah jendela mulai, saat pihak lain belum hadir.
+    function isNoShow() {
+      let r = resource.data;
+      let me = roleOf(r);
+      let absent = me == 'buyer' ? 'seller' : 'buyer';
+      return scheduleStatusOf(r) == 'accepted'
+        && request.time > r.schedule_start_at + duration.value(15, 'm')
+        && ('presence_' + me + '_at') in r
+        && !(('presence_' + absent + '_at') in r)
+        && isEnding('no_show', absent);
+    }
+
+    // Batas tiap tahap (sama dengan website): usulan 4 jam, kesepakatan 24 jam, serah terima
+    // 7 hari setelah bayar.
+    function stageDeadline(r) {
+      let status = scheduleStatusOf(r);
+      return r.paid_at + (status == 'accepted'
+        ? duration.value(7, 'd')
+        : (status in ['proposed', 'adjustment_requested', 'adjustment_declined']
+          ? duration.value(24, 'h')
+          : duration.value(4, 'h')));
+    }
+
+    // Strike kedaluwarsa jatuh ke pihak yang memegang giliran saat batas lewat.
+    function expiryStrike(r) {
+      let status = scheduleStatusOf(r);
+      return status == 'accepted'
+        ? (r.get('reschedule_status', null) == 'pending' ? 'seller' : null)
+        : (status == 'proposed'
+          ? 'buyer'
+          : (status == 'adjustment_declined' ? null : 'seller'));
+    }
+
+    function isExpiry() {
+      let r = resource.data;
+      return request.time > stageDeadline(r)
+        && !('buyer_confirmed_at' in r)
+        && isEnding('expired', expiryStrike(r));
     }
 
     function isMismatchClaim() {
@@ -500,7 +704,8 @@ service cloud.firestore {
       let uid = request.auth.uid;
       let lapakBefore = get(path('lapak', uid)).data;
       let lapakAfter = getAfter(path('lapak', uid)).data;
-      return d.keys().hasOnly([
+      return canTrade(get(path('member_profiles', uid)).data)
+        && d.keys().hasOnly([
           'listing_id', 'seller_id', 'title', 'category', 'condition', 'price_idr', 'photo_keys',
           'photo_count', 'thumb', 'status', 'published_at', 'area_lat', 'area_lng',
           'defects', 'included', 'size'])
@@ -623,12 +828,14 @@ service cloud.firestore {
       let active = r.get('active_purchase_count', 0);
       return orderId is string
         && role != 'none'
-        && order.status in ['completed', 'refunded', 'disputed']
+        && order.status in ['completed', 'refunded', 'disputed', 'cancelled', 'no_show', 'expired']
         && order.get('settled_' + role, false) == false
         && getAfter(path('orders', orderId)).data.get('settled_' + role, false) == true
         && d.diff(r).affectedKeys().hasOnly([
           'active_purchase_count', 'successful_handover_count', 'transaction_partner_count',
-          'partner_ids', 'last_order_id', 'updated_at'])
+          'partner_ids', 'last_order_id', 'updated_at',
+          'strike_pending', 'strike_count', 'last_strike_at', 'suspended_until'])
+        && strikeSettled(r, d, order, order.get('strike_party', null) == role)
         && d.get('active_purchase_count', 0)
           == (role == 'buyer' && order.get('released_buyer', false) == false ? decremented(active) : active)
         && d.successful_handover_count == r.successful_handover_count + (completed ? 1 : 0)
@@ -637,7 +844,31 @@ service cloud.firestore {
         && d.updated_at == request.time;
     }
 
-    // Pesanan macet lewat batas 3 hari (tanpa serah terima): pembeli melepasnya dari hitungan
+    // Strike pesanan ini milikku: pending −1, jumlah +1, waktu = saat pesanan berakhir, dan
+    // pembekuan 7 hari dari strike terbaru bila dua strike berjarak < 30 hari (hasilnya sama
+    // apa pun urutan settle). Bukan milikku: semua field strike tidak berubah.
+    function strikeSettled(r, d, order, mine) {
+      let keys = ['strike_pending', 'strike_count', 'last_strike_at', 'suspended_until'];
+      return mine ? strikeApplied(r, d, order.ended_at) : !d.diff(r).affectedKeys().hasAny(keys);
+    }
+
+    function strikeApplied(r, d, ended) {
+      let prev = r.get('last_strike_at', null);
+      let last = prev == null ? ended : (prev > ended ? prev : ended);
+      let close = prev != null
+        && prev < ended + duration.value(30, 'd')
+        && ended < prev + duration.value(30, 'd');
+      let candidate = last + duration.value(7, 'd');
+      let prevSusp = r.get('suspended_until', null);
+      return r.get('strike_pending', 0) > 0
+        && d.strike_pending == r.get('strike_pending', 0) - 1
+        && d.strike_count == r.get('strike_count', 0) + 1
+        && d.last_strike_at == last
+        && d.get('suspended_until', null)
+          == (close ? (prevSusp != null && prevSusp > candidate ? prevSusp : candidate) : prevSusp);
+    }
+
+    // Pesanan macet lewat batas 7 hari (tanpa serah terima): pembeli melepasnya dari hitungan
     // pembelian aktif. Tidak ada uang yang bergerak; bila nanti selesai, tetap dihitung.
     function isPurchaseRelease(memberId) {
       let r = resource.data;
@@ -647,12 +878,30 @@ service cloud.firestore {
       return orderId is string
         && order.buyer_id == memberId
         && order.status in ['paid', 'mismatch_claimed']
-        && request.time > order.paid_at + duration.value(3, 'd')
+        && request.time > order.paid_at + duration.value(7, 'd')
         && order.get('released_buyer', false) == false
         && getAfter(path('orders', orderId)).data.get('released_buyer', false) == true
         && d.diff(r).affectedKeys().hasOnly(['active_purchase_count', 'last_order_id', 'updated_at'])
         && d.active_purchase_count == decremented(r.get('active_purchase_count', 0))
         && d.updated_at == request.time;
+    }
+
+    // Pihak mana pun dari pesanan itu (termasuk yang kena strike sendiri) menaikkan penanda,
+    // hanya bersama perubahan pesanan dari 'paid' ke berakhir dengan strike untuk anggota ini.
+    function isStrikePending(memberId) {
+      let r = resource.data;
+      let d = request.resource.data;
+      let orderId = d.get('strike_order_id', null);
+      let before = get(path('orders', orderId)).data;
+      let after = getAfter(path('orders', orderId)).data;
+      return orderId is string
+        && request.auth.uid in [before.buyer_id, before.seller_id]
+        && before.status == 'paid'
+        && after.status in ['cancelled', 'no_show', 'expired']
+        && after.get('strike_party', null) != null
+        && memberOf(before, after.strike_party) == memberId
+        && d.diff(r).affectedKeys().hasOnly(['strike_pending', 'strike_order_id'])
+        && d.strike_pending == r.get('strike_pending', 0) + 1;
     }
 
     function isSimulatedVerification(memberId) {
@@ -675,7 +924,8 @@ service cloud.firestore {
       allow create: if isSelf(memberId) && isDefaultProfile(memberId);
       allow update: if isSelf(memberId)
         && (isSimulatedVerification(memberId) || isPurchaseCount(memberId) || isSettlement(memberId)
-          || isPurchaseRelease(memberId));
+          || isPurchaseRelease(memberId))
+        || signedIn() && isStrikePending(memberId);
       allow delete: if false;
     }
 
@@ -723,8 +973,11 @@ service cloud.firestore {
         && (resource.data.buyer_id == request.auth.uid || resource.data.seller_id == request.auth.uid);
       allow create: if signedIn() && isNewOrder(orderId);
       allow update: if signedIn()
-        && (isProposal() || isScheduleResponse() || isPresence() || isBuyerConfirm() || isSellerConfirm()
-          || isMismatchClaim() || isMismatchResponse() || isSettleMark(orderId) || isReleaseMark(orderId));
+        && (isProposal() || isAcceptWindow() || isAdjustmentRequest() || isAdjustmentReview()
+          || isRescheduleRequest() || isRescheduleReview()
+          || isPresence() || isBuyerConfirm() || isSellerConfirm()
+          || isMismatchClaim() || isMismatchResponse() || isSettleMark(orderId) || isReleaseMark(orderId)
+          || isCancel() || isNoShow() || isExpiry());
       allow delete: if false;
 
       match /messages/{messageId} {
