@@ -27,7 +27,7 @@ import {
   stageTitle,
   type HandoverStage,
 } from '@/domain/handover';
-import { canRequestReschedule, formatWibDay, formatWindow, wibDayStart } from '@/domain/schedule';
+import { canRequestReschedule, formatWibDay, formatWindow, formatWindowTime, wibDayStart } from '@/domain/schedule';
 import { FINAL_ORDER_STATUSES, tierRemainingCopy } from '@/domain/tier';
 import {
   acceptWindow,
@@ -214,6 +214,9 @@ export default function DetailTransaksi() {
   const mePresent = seller ? t.sellerPresent : t.buyerPresent;
   const otherPresent = seller ? t.buyerPresent : t.sellerPresent;
   const opensMs = schedule.startAtMs !== null ? checkinWindow(schedule.startAtMs).opensMs : null;
+  const closesMs = schedule.startAtMs !== null ? checkinWindow(schedule.startAtMs).closesMs : null;
+  // Selama 30 menit check-in, yang berdetak adalah penutupan check-in, bukan batas 7 hari.
+  const inCheckin = (stage === 'checkin-open' || stage === 'waiting-other') && closesMs !== null && now < closesMs;
   // "Aktif mulai 07.45 WIB" saja terbaca seperti hari ini; sebut harinya kalau bukan hari ini.
   const opensDay = opensMs !== null ? formatWibDay(wibDayStart(opensMs), now) : '';
   const opensAt =
@@ -429,7 +432,6 @@ export default function DetailTransaksi() {
   const openSchedule = () => router.push({ pathname: '/jadwal/[id]', params: { id: orderId } });
   const openPicker = (mode: 'adjust' | 'reschedule') =>
     router.push({ pathname: '/pilih-waktu/[id]', params: { id: orderId, mode } });
-  const chatButton = <Button label={`Chat dengan ${other}`} variant="secondary" onPress={openChat} />;
 
   let actions: React.ReactNode;
   let actionHelper: string | null = null;
@@ -452,7 +454,7 @@ export default function DetailTransaksi() {
               ) : null}
               <Button
                 label="Tolak, tetap usulan semula"
-                variant="secondary"
+                variant="text"
                 onPress={() => answerAdjustment(false)}
                 loading={busy === 'adjust_no'}
                 disabled={busy !== null}
@@ -480,13 +482,35 @@ export default function DetailTransaksi() {
           openWindows.length === 0
             ? 'Semua waktu usulan sudah lewat.'
             : choice === null
-              ? `Pilih salah satu waktu sebelum ${formatDeadline(deadline)}.`
+              ? 'Ketuk salah satu waktu di tiket.'
               : null;
-      } else if (schedule.status === 'adjustment_requested' && !stagePast) {
-        actionHelper = `Menunggu ${other} menjawab permintaanmu.`;
       }
+      // Menunggu jawaban penjual atas waktu yang diminta: catatan di tiket sudah menyebutnya.
       break;
     case 'checkin-early':
+      if (seller && reschedulePending) {
+        // Keputusan yang menunggu lebih penting daripada tombol check-in yang belum aktif.
+        actions = (
+          <>
+            {canApproveReschedule ? (
+              <Button
+                label="Setujui jadwal ulang"
+                onPress={() => answerReschedule(true)}
+                loading={busy === 'resched_yes'}
+                disabled={busy !== null}
+              />
+            ) : null}
+            <Button
+              label="Tolak, tetap jadwal sekarang"
+              variant="text"
+              onPress={() => answerReschedule(false)}
+              loading={busy === 'resched_no'}
+              disabled={busy !== null}
+            />
+          </>
+        );
+        break;
+      }
       actions = (
         <>
           <Button label="Saya sudah di titik" disabled />
@@ -503,7 +527,9 @@ export default function DetailTransaksi() {
       break;
     case 'waiting-other':
       actions = reportButton;
-      if (!absent) actionHelper = `Kalau ${other} belum tiba 15 menit setelah jadwal mulai, kamu bisa melaporkannya.`;
+      if (!absent && schedule.startAtMs !== null) {
+        actionHelper = `Kalau ${other} belum tiba sampai ${formatWibTime(schedule.startAtMs + 15 * 60_000)} WIB, kamu bisa melaporkannya.`;
+      }
       break;
     case 'checkin-closed':
       actions = reportButton;
@@ -551,6 +577,25 @@ export default function DetailTransaksi() {
       actions = null;
   }
 
+  // Waktu yang sedang diminta (ganti usulan atau jadwal ulang) tampil besar di atas peta.
+  const requestedMs =
+    final
+      ? null
+      : schedule.status === 'adjustment_requested' && adjustStart !== null
+        ? adjustStart
+        : reschedulePending && reschedule?.startAtMs != null
+          ? reschedule.startAtMs
+          : null;
+  const requestLabel =
+    requestedMs === null
+      ? null
+      : schedule.status === 'adjustment_requested'
+        ? seller
+          ? `Diminta ${other}`
+          : 'Waktu yang kamu minta'
+        : seller
+          ? `Jadwal ulang diminta ${other}`
+          : 'Jadwal ulang yang kamu minta';
   const scheduleNote = final
     ? null
     : schedule.status === 'change_requested' && stage === 'not-scheduled'
@@ -559,16 +604,16 @@ export default function DetailTransaksi() {
         : `Kamu minta jadwal lain. ${other} akan mengusulkan jadwal baru.`
       : schedule.status === 'adjustment_requested' && adjustStart !== null
         ? seller
-          ? `${other} minta waktu lain: ${formatWindow(adjustStart)}. Jawab sebelum ${formatDeadline(deadline)}; kalau tidak dijawab, kamu mendapat 1 strike.`
-          : `Kamu minta ${formatWindow(adjustStart)}. Menunggu ${other} menyetujui atau menolak.`
+          ? 'Setujui waktu ini atau tetap pada usulanmu. Kalau tidak dijawab sebelum batas di atas, kamu mendapat 1 strike.'
+          : `Menunggu ${other} menyetujui atau menolak.`
         : schedule.status === 'adjustment_declined'
           ? seller
             ? `Kamu menolak waktu yang diminta. Menunggu ${other} memilih salah satu usulanmu.`
             : `${other} menolak waktu yang kamu minta. Pilih salah satu waktu usulan.`
           : reschedulePending && reschedule?.startAtMs != null
             ? seller
-              ? `${other} minta jadwal ulang ke ${formatWindow(reschedule.startAtMs)}. Setujui sebelum jadwal sekarang mulai; kalau tidak, jadwal tetap.`
-              : `Kamu minta jadwal ulang ke ${formatWindow(reschedule.startAtMs)}. Kalau ${other} tidak menyetujui sebelum jadwal sekarang mulai, jadwal tetap.`
+              ? 'Setujui sebelum jadwal sekarang mulai; kalau tidak, jadwal tetap.'
+              : `Kalau ${other} tidak menyetujui sebelum jadwal sekarang mulai, jadwal tetap.`
             : reschedule?.status === 'declined' && stage === 'checkin-early'
               ? seller
                 ? 'Kamu menolak jadwal ulang. Jadwal tetap.'
@@ -582,24 +627,14 @@ export default function DetailTransaksi() {
         <>
           {actions}
           {actionHelper ? <Helper center>{actionHelper}</Helper> : null}
-          {seller && reschedulePending && !final ? (
-            <>
-              {canApproveReschedule ? (
-                <Button
-                  label="Setujui jadwal ulang"
-                  onPress={() => answerReschedule(true)}
-                  loading={busy === 'resched_yes'}
-                  disabled={busy !== null}
-                />
-              ) : null}
-              <Button
-                label="Tolak jadwal ulang"
-                variant="secondary"
-                onPress={() => answerReschedule(false)}
-                loading={busy === 'resched_no'}
-                disabled={busy !== null}
-              />
-            </>
+          {seller && reschedulePending && !final && stage !== 'checkin-early' ? (
+            <Button
+              label="Tolak, tetap jadwal sekarang"
+              variant="text"
+              onPress={() => answerReschedule(false)}
+              loading={busy === 'resched_no'}
+              disabled={busy !== null}
+            />
           ) : null}
           {expirable ? (
             <Button
@@ -610,24 +645,27 @@ export default function DetailTransaksi() {
               disabled={busy !== null}
             />
           ) : null}
-          {chatButton}
-          {cancellable ? (
-            <Button
-              label="Batalkan pesanan"
-              variant="text"
-              onPress={confirmCancel}
-              loading={busy === 'cancel'}
-              disabled={busy !== null}
-            />
-          ) : null}
-          {!seller && !expirable && canReleasePurchase(t, now) ? (
-            <Button
-              label="Lepas dari batas pembelian"
-              variant="text"
-              onPress={confirmRelease}
-              loading={busy === 'release'}
-            />
-          ) : null}
+          {/* Jalur sekunder dalam satu baris: chat selebar isinya, pembatalan sebagai tombol teks. */}
+          <View style={styles.quietRow}>
+            <Button label="Chat" variant="secondary" onPress={openChat} accessibilityHint={`Buka chat dengan ${other}`} />
+            {cancellable ? (
+              <Button
+                label="Batalkan pesanan"
+                variant="text"
+                onPress={confirmCancel}
+                loading={busy === 'cancel'}
+                disabled={busy !== null}
+              />
+            ) : null}
+            {!seller && !expirable && canReleasePurchase(t, now) ? (
+              <Button
+                label="Lepas dari batas pembelian"
+                variant="text"
+                onPress={confirmRelease}
+                loading={busy === 'release'}
+              />
+            ) : null}
+          </View>
         </>
       }
     >
@@ -651,9 +689,13 @@ export default function DetailTransaksi() {
             </>
           ) : (
             <>
-              <Text style={[typography.monoTagLarge, { color: colors.ink }]}>{formatRemaining(deadline - now)}</Text>
+              <Text style={[typography.monoTagLarge, { color: colors.ink }]}>
+                {inCheckin && closesMs !== null ? minutesLeft(closesMs - now) : formatRemaining(deadline - now)}
+              </Text>
               <Text style={[typography.caption, { color: colors.muted }]}>
-                {agreed
+                {inCheckin && closesMs !== null
+                  ? `Check-in ditutup ${formatWibTime(closesMs)} WIB. Serah terima harus selesai sebelum ${formatDeadline(deadline)}.`
+                  : agreed
                   ? `Serah terima harus selesai sebelum ${formatDeadline(deadline)}.`
                   : deciding
                     ? `Waktu serah terima harus disepakati sebelum ${formatDeadline(deadline)}.`
@@ -666,6 +708,27 @@ export default function DetailTransaksi() {
         </View>
         <Perforation />
         <View style={styles.segment}>
+          {/* Kehadiran dan permintaan yang menunggu jawaban paling atas: itulah yang sedang diputuskan. */}
+          {/* Kehadiran baru berarti sejak check-in dibuka; sehari sebelumnya "belum tiba" hanya derau. */}
+          {schedule.status === 'accepted' && !final && stage !== 'checkin-early' ? (
+            <View style={styles.presence}>
+              <PresenceLine label="Kamu" present={mePresent} />
+              <PresenceLine label={other} present={otherPresent} />
+            </View>
+          ) : null}
+          {scheduleNote ? (
+            <View style={[styles.wash, { backgroundColor: colors.limeSoft, borderColor: colors.limeLine }]}>
+              {requestedMs !== null ? (
+                <>
+                  <Text style={[typography.navTitle, { color: colors.ink }]}>{requestLabel}</Text>
+                  <Text style={[typography.monoPrice, styles.requested, { color: colors.ink }]}>
+                    {formatWibDay(wibDayStart(requestedMs), now)}, {formatWindowTime(requestedMs)} WIB
+                  </Text>
+                </>
+              ) : null}
+              <Text style={[typography.caption, { color: colors.ink }]}>{scheduleNote}</Text>
+            </View>
+          ) : null}
           <View style={styles.line}>
             <Icon name="pin" color={colors.muted} size={20} />
             <Text style={[typography.body, styles.flex, { color: schedule.pointName ? colors.ink : colors.muted }]}>
@@ -689,73 +752,22 @@ export default function DetailTransaksi() {
           </View>
           {deciding && offered.length > 0 && !final ? (
             <View accessibilityRole={choosing ? 'radiogroup' : undefined} style={styles.windows}>
-              {offered.map((w) => {
-                const past = w <= now;
-                const selected = choice === w;
-                const row = (
-                  <>
-                    <View
-                      style={[
-                        styles.radio,
-                        { borderColor: selected ? colors.selectedLine : colors.lineStrong },
-                        selected && { backgroundColor: colors.selected },
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        typography.monoPrice,
-                        styles.flex,
-                        { fontSize: 15, color: past ? colors.muted : colors.ink },
-                        past && styles.struck,
-                      ]}
-                    >
-                      {formatWindow(w)}
-                    </Text>
-                  </>
-                );
-                return choosing && !past ? (
-                  <Pressable
-                    key={w}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    onPress={() => setPickedWindow(w)}
-                    style={[
-                      styles.windowRow,
-                      { borderColor: selected ? colors.selectedLine : colors.line },
-                    ]}
-                  >
-                    {row}
-                  </Pressable>
-                ) : (
-                  <View key={w} style={[styles.windowRow, styles.windowStatic]}>
-                    <Text
-                      style={[
-                        typography.monoPrice,
-                        styles.flex,
-                        { fontSize: 15, color: past ? colors.muted : colors.ink },
-                        past && styles.struck,
-                      ]}
-                    >
-                      {formatWindow(w)}
-                    </Text>
-                  </View>
-                );
-              })}
+              {offered.map((w) => (
+                <WindowStub
+                  key={w}
+                  startMs={w}
+                  nowMs={now}
+                  past={w <= now}
+                  selected={choice === w}
+                  // Saat ada permintaan waktu lain, usulan semula diredupkan (tetap berlaku kalau ditolak).
+                  dimmed={schedule.status === 'adjustment_requested'}
+                  onPress={choosing && w > now ? () => setPickedWindow(w) : undefined}
+                />
+              ))}
             </View>
           ) : null}
           {/* Titik yang diusulkan atau disepakati, supaya keduanya tahu letaknya sebelum berangkat. */}
           {point ? <MeetingPointMap {...point} /> : null}
-          {schedule.status === 'accepted' && !final ? (
-            <View style={styles.presence}>
-              <PresenceLine label="Kamu" present={mePresent} />
-              <PresenceLine label={other} present={otherPresent} />
-            </View>
-          ) : null}
-          {scheduleNote ? (
-            <View style={[styles.wash, { backgroundColor: colors.limeSoft, borderColor: colors.limeLine }]}>
-              <Text style={[typography.caption, { color: colors.ink }]}>{scheduleNote}</Text>
-            </View>
-          ) : null}
           {stage === 'checkin-closed' ? (
             <View
               style={[
@@ -958,6 +970,84 @@ function stepsFor(
   return steps;
 }
 
+/** Sisa waktu check-in dibulatkan ke atas: menit terakhir tetap "1 menit", bukan "0 menit". */
+function minutesLeft(ms: number): string {
+  return `${Math.max(1, Math.ceil(ms / 60_000))} menit`;
+}
+
+/**
+ * Satu pilihan waktu sebagai sobekan tiket: hari di kiri, perforasi tegak, jam di kanan.
+ * Dipilih = terisi forest (pilihan aktif), dengan centang supaya tidak hanya bergantung warna.
+ */
+function WindowStub({
+  startMs,
+  nowMs,
+  past,
+  selected,
+  dimmed,
+  onPress,
+}: {
+  startMs: number;
+  nowMs: number;
+  past: boolean;
+  selected: boolean;
+  dimmed: boolean;
+  onPress?: () => void;
+}) {
+  const { colors } = useTheme();
+  const ink = selected ? colors.onSelected : past || dimmed ? colors.muted : colors.ink;
+  const day = formatWibDay(wibDayStart(startMs), nowMs);
+  const time = formatWindowTime(startMs);
+  const body = (
+    <>
+      <View style={styles.stubDay}>
+        {selected ? <Icon name="check" color={colors.onSelected} size={16} /> : null}
+        <Text style={[typography.caption, styles.stubDayText, { color: ink }]}>{day}</Text>
+      </View>
+      <View style={styles.stubCut}>
+        <View style={[styles.stubNotch, styles.stubNotchTop, { backgroundColor: colors.surface, borderColor: colors.line }]} />
+        <View style={[styles.stubDash, { borderColor: selected ? colors.onSelected : colors.lineStrong }]} />
+        <View
+          style={[styles.stubNotch, styles.stubNotchBottom, { backgroundColor: colors.surface, borderColor: colors.line }]}
+        />
+      </View>
+      <Text style={[typography.monoPrice, styles.stubTime, { color: ink }, past && styles.struck]}>
+        {time}
+        <Text style={[typography.micro, { color: ink }]}> WIB</Text>
+      </Text>
+    </>
+  );
+  // Sobekan yang hanya dibaca (bukan pilihanmu) tanpa isian dan bergaris putus, supaya tidak tampak bisa diketuk.
+  const frame = [
+    styles.stub,
+    onPress
+      ? {
+          backgroundColor: selected ? colors.selected : colors.canvas,
+          borderColor: selected ? colors.selectedLine : colors.line,
+        }
+      : { backgroundColor: 'transparent', borderColor: colors.lineStrong, borderStyle: 'dashed' as const },
+  ];
+  return onPress ? (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`${day}, ${time} WIB`}
+      onPress={onPress}
+      style={({ pressed }) => [...frame, pressed && { transform: [{ scale: 0.99 }] }]}
+    >
+      {body}
+    </Pressable>
+  ) : (
+    <View
+      accessible
+      accessibilityLabel={`${day}, ${time} WIB${past ? ', sudah lewat' : ''}`}
+      style={[...frame, styles.stubStatic]}
+    >
+      {body}
+    </View>
+  );
+}
+
 function formatMeters(m: number): string {
   return m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',')}\u00a0km` : `${m}\u00a0m`;
 }
@@ -1015,17 +1105,39 @@ const styles = StyleSheet.create({
   tier: { flexDirection: 'row', gap: spacing.snug, alignItems: 'flex-start' },
   presence: { gap: 6, marginTop: spacing.hair, paddingLeft: 2 },
   windows: { gap: spacing.tight, marginTop: spacing.hair },
-  windowRow: {
+  stub: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.snug,
-    minHeight: 48,
+    minHeight: 54,
     paddingHorizontal: spacing.snug,
     borderWidth: 1,
     borderRadius: radius.cell,
+    overflow: 'hidden',
   },
-  windowStatic: { borderWidth: 0, minHeight: 28, paddingHorizontal: 30 },
-  radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5 },
+  stubStatic: { minHeight: 46 },
+  stubDay: { width: '32%', flexDirection: 'row', alignItems: 'center', gap: 4 },
+  stubDayText: { flexShrink: 1, fontWeight: '600' },
+  // Perforasi tegak dengan takik di atas dan bawah, sama dengan perforasi tiket.
+  stubCut: { width: 22, alignSelf: 'stretch', alignItems: 'center', marginRight: spacing.snug },
+  stubDash: { flex: 1, width: 1, borderWidth: 1, borderRadius: 1, borderStyle: 'dashed', marginVertical: 9 },
+  stubNotch: {
+    position: 'absolute',
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  stubNotchTop: { top: -8 },
+  stubNotchBottom: { bottom: -8 },
+  stubTime: { flex: 1, fontSize: 17 },
+  requested: { fontSize: 17, marginBottom: 2 },
+  quietRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.tight,
+  },
   struck: { textDecorationLine: 'line-through' },
   presenceDot: {
     width: 18,

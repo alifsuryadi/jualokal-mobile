@@ -218,10 +218,6 @@ export default function AturJadwal() {
         <Text accessibilityRole="header" style={[typography.title, { color: colors.ink }]}>
           Usulkan jadwal
         </Text>
-        <Helper>
-          Pilih tempat umum yang ramai, dalam 2 km dari lapakmu, misalnya minimarket, stasiun, atau kantor pos. Jangan di
-          rumah. Usulan hanya bisa dikirim sekali.
-        </Helper>
         <View style={styles.searchField}>
           <TextField
             label="Cari tempat"
@@ -238,7 +234,14 @@ export default function AturJadwal() {
         </View>
       </View>
 
-      <View style={[styles.map, { backgroundColor: colors.mapLand, borderColor: colors.line }]}>
+      {/* Peta besar selama titik dicari atau digeser; setelah tempat dipilih dari hasil cari, peta mengecil. */}
+      <View
+        style={[
+          styles.map,
+          { height: picked && !searching && !tooFar ? 140 : 220 },
+          { backgroundColor: colors.mapLand, borderColor: colors.line },
+        ]}
+      >
         {mapStyle && start ? (
           <MapLibreMap
             style={StyleSheet.absoluteFill}
@@ -278,6 +281,10 @@ export default function AturJadwal() {
       </View>
 
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <Helper>
+          Tempat umum yang ramai, dalam 2 km dari lapakmu: minimarket, stasiun, atau kantor pos. Bukan rumah. Usulan hanya
+          bisa dikirim sekali.
+        </Helper>
         <TextField
           label="Nama tempat"
           value={pointName}
@@ -361,7 +368,7 @@ export default function AturJadwal() {
   );
 }
 
-/** Hasil pencarian menutupi peta, jadi tetap terlihat di atas keyboard dan bisa dipilih sekali tap. */
+/** Daftar hasil menutupi peta (tetap terlihat di atas keyboard); pesan tanpa hasil hanya pita di atas peta. */
 function PlaceResults({ state, onPick }: { state: SearchState; onPick: (place: Place) => void }) {
   const { colors } = useTheme();
   const message =
@@ -371,7 +378,12 @@ function PlaceResults({ state, onPick }: { state: SearchState; onPick: (place: P
         ? `Tidak ada "${state.query}" di sekitar lapakmu. Hasil dibatasi 2 km dari area lapak. Coba nama lain, atau geser peta.`
         : null;
   return (
-    <View style={[styles.results, { backgroundColor: colors.surface }]}>
+    <View
+      style={[
+        state.kind === 'done' && state.places.length > 0 ? styles.results : styles.resultsBanner,
+        { backgroundColor: colors.surface, borderColor: colors.line },
+      ]}
+    >
       {state.kind === 'idle' || state.kind === 'loading' ? (
         <View style={styles.resultsState}>
           <ActivityIndicator color={colors.muted} />
@@ -424,12 +436,21 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   searchField: { alignSelf: 'stretch' },
   results: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  // Pesan kosong/gagal/memuat hanya menutup bagian atas, jadi peta tetap bisa digeser.
+  resultsBanner: {
+    position: 'absolute',
+    top: spacing.snug,
+    left: spacing.snug,
+    right: spacing.snug,
+    borderRadius: radius.cell,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   resultsState: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.tight,
-    padding: spacing.gutter,
+    padding: spacing.snug,
   },
   center: { textAlign: 'center' },
   resultRow: {
@@ -448,7 +469,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   map: {
-    height: 220,
     marginHorizontal: spacing.gutter,
     borderRadius: radius.panel,
     borderWidth: StyleSheet.hairlineWidth,

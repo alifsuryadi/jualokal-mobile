@@ -86,7 +86,9 @@ export default function Obrolan() {
     : tx && tx.schedule.status === 'accepted' && tx.schedule.startAtMs && tx.schedule.pointName
       ? `Jadwal disepakati: ${tx.schedule.pointName}, ${formatWindow(tx.schedule.startAtMs)}`
       : tx && tx.schedule.pointName && tx.schedule.windowsMs.length > 0
-        ? `Jadwal diusulkan: ${tx.schedule.pointName}, ${tx.schedule.windowsMs.length} pilihan waktu. Pilih dari halaman transaksi.`
+        ? `Jadwal diusulkan: ${tx.schedule.pointName}, ${tx.schedule.windowsMs.length} pilihan waktu. ${
+            tx.role === 'buyer' ? 'Pilih dari halaman transaksi.' : `Menunggu ${other} memilih.`
+          }`
         : 'Jadwal serah terima belum diatur. Penjual mengusulkan titik dan waktu dari halaman transaksi.';
 
   return (
