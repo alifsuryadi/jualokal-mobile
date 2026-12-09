@@ -76,15 +76,24 @@ tim tanpa Play Console (MOBILE_PLAN §7). Langkah sekali saja:
 npx firebase deploy --only firestore --project <project-id>
 ```
 
-Setiap kali membangun APK (naikkan `android.versionCode` di `app.json` untuk update):
+Setiap kali membangun APK release, jalankan dari `dev` yang bersih:
 
 ```bash
-npx expo prebuild --platform android
+npm run apk:release
 ```
 
-```bash
-npx expo run:android --variant release
-```
+Perintah ini menyiapkan versi lewat `scripts/naik-versi.mjs`, lalu `expo prebuild` dan
+`expo run:android --variant release`. Aturan versinya:
+
+- Versi di `app.json` sudah pernah dirilis (ada tag git `v<versi>`): patch naik
+  (0.2.0 → 0.2.1) dan `android.versionCode` + 1, di `app.json`, `package.json`, dan
+  `package-lock.json`.
+- Belum dirilis: versi dipakai apa adanya, jadi versi yang dinaikkan dengan tangan tidak terlewat.
+- Fitur besar: naikkan minor dulu dengan `npm run versi:rilis -- minor` (0.2.3 → 0.3.0), lalu
+  `npm run apk:release`. Cek rencana tanpa mengubah file dengan `npm run versi:rilis -- --cek`.
+
+Setelah APK jadi, commit perubahan versinya (`chore: rilis v<versi>`) dan buat tag `v<versi>`,
+supaya build berikutnya tahu versi itu sudah dirilis. Skrip tidak membuat commit atau tag sendiri.
 
 `run:android --variant release` berjalan dalam mode production, jadi `.env.production.local`
 ikut terbaca (Gradle langsung tidak menjamin ini). Hasilnya di
