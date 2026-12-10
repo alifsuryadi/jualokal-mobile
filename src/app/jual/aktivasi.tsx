@@ -9,6 +9,7 @@ import { MapAttribution } from '@/components/MapAttribution';
 import { ActionBar, BackButton, Button, Helper, Notice } from '@/components/ui';
 import type { LatLng } from '@/domain/discovery';
 import { loadBaseStyle, themedStyle } from '@/lib/mapStyle';
+import { usePlatformMapStyle } from '@/lib/platformMapStyle';
 import { activateSeller } from '@/lib/selling';
 import { useSession } from '@/lib/session';
 import { readPosition } from '@/lib/useNearby';
@@ -52,7 +53,8 @@ export default function AktivasiSeller() {
     };
   }, []);
 
-  const mapStyle = useMemo(() => (base ? themedStyle(base, colors, scheme === 'dark') : null), [base, colors, scheme]);
+  const themed = useMemo(() => (base ? themedStyle(base, colors, scheme === 'dark') : null), [base, colors, scheme]);
+  const mapStyle = usePlatformMapStyle(themed);
 
   async function confirm() {
     if (!center || !member || busy) return;
