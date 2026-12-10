@@ -14,6 +14,7 @@ import { Icon } from '@/components/Icon';
 import { areaMarkers, sellerInitials, type AreaMarker, type LapakGroup, type LatLng } from '@/domain/discovery';
 import type { Lapak, NearbyListing } from '@/lib/discovery';
 import { loadBaseStyle, MAP_ATTRIBUTION, themedStyle } from '@/lib/mapStyle';
+import { usePlatformMapStyle } from '@/lib/platformMapStyle';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
 /**
@@ -78,7 +79,8 @@ export function NearbyMap({
     };
   }, []);
 
-  const mapStyle = useMemo(() => (base ? themedStyle(base, colors, dark) : null), [base, colors, dark]);
+  const themed = useMemo(() => (base ? themedStyle(base, colors, dark) : null), [base, colors, dark]);
+  const mapStyle = usePlatformMapStyle(themed);
   const markers = useMemo(() => areaMarkers(groups), [groups]);
   const initialView = useMemo(() => initialViewFor(position, markers), [position, markers]);
   const floatShadow = dark ? styles.darkFloat : styles.lightFloat;
