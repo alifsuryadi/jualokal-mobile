@@ -22,6 +22,7 @@ import {
   slotOptions,
 } from '@/domain/schedule';
 import { loadBaseStyle, themedStyle } from '@/lib/mapStyle';
+import { usePlatformMapStyle } from '@/lib/platformMapStyle';
 import { searchPlaces } from '@/lib/placeSearch';
 import { fetchLapakArea, proposeSchedule, watchTransaction, type Transaction } from '@/lib/transaction';
 import { radius, spacing, touch, typography, useTheme } from '@/theme';
@@ -148,7 +149,8 @@ export default function AturJadwal() {
     cameraRef.current?.easeTo({ center: [place.lng, place.lat], zoom: 16, duration: 600 });
   }
 
-  const mapStyle = useMemo(() => (base ? themedStyle(base, colors, scheme === 'dark') : null), [base, colors, scheme]);
+  const themed = useMemo(() => (base ? themedStyle(base, colors, scheme === 'dark') : null), [base, colors, scheme]);
+  const mapStyle = usePlatformMapStyle(themed);
   const days = useMemo(() => (tx && now ? slotOptions(now, tx.paidAtMs) : []), [tx, now]);
   // Waktu yang sudah lewat selama layar terbuka gugur dari pilihan.
   const chosen = windows.filter((w) => w > now);

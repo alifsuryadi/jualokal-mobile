@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { Icon } from '@/components/Icon';
 import { MapAttribution } from '@/components/MapAttribution';
 import { loadBaseStyle, themedStyle } from '@/lib/mapStyle';
+import { usePlatformMapStyle } from '@/lib/platformMapStyle';
 import { openInMaps } from '@/lib/maps';
 import { radius, spacing, typography, useTheme } from '@/theme';
 
@@ -64,7 +65,8 @@ export function MeetingPointMap({ lat, lng, name }: { lat: number; lng: number; 
     };
   }, []);
 
-  const mapStyle = useMemo(() => (base ? themedStyle(base, colors, scheme === 'dark') : null), [base, colors, scheme]);
+  const themed = useMemo(() => (base ? themedStyle(base, colors, scheme === 'dark') : null), [base, colors, scheme]);
+  const mapStyle = usePlatformMapStyle(themed);
   const open = () => void openInMaps({ lat, lng, label: name }).catch(() => undefined);
 
   return (
